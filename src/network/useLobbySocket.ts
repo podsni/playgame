@@ -90,7 +90,7 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
       setSnakesBoard(null);
       setError(msg.message);
     } else if (msg.type === 'game:state') {
-      worldRef.current = msg.world;
+      worldRef.current = msg.ageMs === undefined ? msg.world : { ...msg.world, renderAgeMs: msg.ageMs };
     } else if (msg.type === 'snakes:state') {
       setSnakesBoard(previous => JSON.stringify(previous) === JSON.stringify(msg.board) ? previous : msg.board);
     } else if (msg.type === 'game:event') {

@@ -363,6 +363,36 @@ function gameIdIsStars(id: GameId): boolean {
   return id === 'stars';
 }
 
+export const FLAPPY_FLAP_VELOCITY = -382;
+export const FLAPPY_GRACE_SECONDS = 2.6;
+
+export function flappyScrollSpeed(elapsed: number, multiplier: number) {
+  return (188 + Math.min(1, elapsed / 55) * 82) * multiplier;
+}
+
+export function flappyHoverY(elapsed: number, colorIndex: number) {
+  return 235 + Math.sin(elapsed * 4.5 + colorIndex) * 10;
+}
+
+export function stepFlappyFlight(bird: { y: number; vy: number }, dt: number) {
+  bird.vy = Math.min(560, bird.vy + 1120 * dt);
+  bird.y += bird.vy * dt;
+  const ceiling = FLAPPY_BIRD_RADIUS + 8;
+  if (bird.y < ceiling) {
+    bird.y = ceiling;
+    bird.vy = Math.max(0, bird.vy);
+  } else {
+    bird.y = Math.min(FLAPPY_GROUND_Y - FLAPPY_BIRD_RADIUS, bird.y);
+  }
+}
+
+export function flapBird(world: GameWorldSnapshot, meta: InternalSimMeta, bird: NetPlayerState): SimEvent {
+  meta.hasFlapped[bird.id] = true;
+  bird.vy = FLAPPY_FLAP_VELOCITY;
+  bird.flapImpulseAt = Math.max(Number.EPSILON, world.elapsed);
+  return { kind: 'flap', playerId: bird.id, x: bird.x, y: bird.y };
+}
+
 function stepFlappy(
   world: GameWorldSnapshot,
   meta: InternalSimMeta,
@@ -374,9 +404,7 @@ function stepFlappy(
 ) {
   // Progressive difficulty ramp across elapsed time
   const ramp = Math.min(1, world.elapsed / 55);
-  const scrollSpeed = (188 + ramp * 82) * spd;
-  const gravity = 1120;
-  const flapVelocity = -382;
+  const scrollSpeed = flappyScrollSpeed(world.elapsed, spd);
   world.worldScroll += scrollSpeed * dt;
 
   // Spawn pipes (first pipe gives ~2.8s safe runway)
@@ -422,27 +450,14 @@ function stepFlappy(
     if (!p.alive) continue;
     const inp = inputs[p.id];
 
-    if (inp?.flapPressed) {
-      meta.hasFlapped[p.id] = true;
-      p.vy = flapVelocity;
-      p.flapImpulseAt = world.elapsed;
-      events.push({ kind: 'flap', playerId: p.id, x: p.x, y: p.y });
-    }
+    if (inp?.flapPressed) events.push(flapBird(world, meta, p));
 
-    // Safe grace hover for first 2.6 seconds if player hasn't flapped yet (survives opening without input!)
-    const inGraceHover = !meta.hasFlapped[p.id] && world.elapsed < 2.6;
+    const inGraceHover = !meta.hasFlapped[p.id] && world.elapsed < FLAPPY_GRACE_SECONDS;
     if (inGraceHover) {
-      p.y = 235 + Math.sin(world.elapsed * 4.5 + p.colorIndex) * 10;
+      p.y = flappyHoverY(world.elapsed, p.colorIndex);
       p.vy = 0;
     } else {
-      p.vy = Math.min(560, p.vy + gravity * dt);
-      p.y += p.vy * dt;
-    }
-
-    // Ceiling clamp (gentle bounce, never unfair off-screen kill)
-    if (p.y < FLAPPY_BIRD_RADIUS + 8) {
-      p.y = FLAPPY_BIRD_RADIUS + 8;
-      if (p.vy < 0) p.vy = 0;
+      stepFlappyFlight(p, dt);
     }
 
     // Ground collision

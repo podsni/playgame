@@ -138,6 +138,7 @@ export interface NetPlayerState {
   invulnTimer: number;
   facing: number;
   flapImpulseAt: number;
+  lastFlapId?: number;
   hitAt: number;
 }
 
@@ -207,6 +208,7 @@ export interface GameWorldSnapshot {
   drones: ArenaDrone[];
   roundEnded: boolean;
   winnerIds: string[];
+  renderAgeMs?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -278,6 +280,7 @@ export type ClientMessage =
   | { type: 'room:return_lobby' }
   | {
       type: 'game:input';
+      flapId?: number;
       action: 'flap' | 'jump' | 'pump' | 'dash' | 'move' | 'roll' | 'tod_choose' | 'tod_done' | 'tod_skip';
       moveX?: number;
       moveY?: number;
@@ -291,7 +294,7 @@ export type ServerMessage =
   | { type: 'room:state'; room: RoomSnapshot }
   | { type: 'room:error'; message: string }
   | { type: 'room:kicked'; message: string }
-  | { type: 'game:state'; world: GameWorldSnapshot }
+  | { type: 'game:state'; world: GameWorldSnapshot; ageMs?: number }
   | { type: 'snakes:state'; board: SnakesBoardState }
   | { type: 'game:event'; kind: 'flap' | 'score' | 'hit' | 'dash' | 'boost' | 'overheat'; playerId: string; x: number; y: number }
   | { type: 'game:round_summary'; standings: RoundStanding[]; isFinalMatch: boolean; room: RoomSnapshot };

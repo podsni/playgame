@@ -173,3 +173,32 @@ test('arcade input is independent of sync, idempotent, and expires with its roun
     harness.close();
   }
 });
+
+test('two Flappy presses are applied before the next poll and delayed presses cannot replay', async t => {
+  const harness = createHarness();
+  let now = 100_000;
+  t.mock.method(Date, 'now', () => now);
+  try {
+    const host = harness.client(1);
+    const code = 'FLAP34';
+    await read(await host(code, create('flappy', 1)));
+    const started = await read(await host(code, { type: 'room:start' }));
+    const round = message(started, 'room:state').room.roundStartedAt!;
+    now += 2580;
+    await read(await host(code));
+
+    now += 40;
+    assert.equal((await host.input(code, round, 100, { type: 'game:input', action: 'flap', flapId: 10 })).status, 204);
+    now += 65;
+    assert.equal((await host.input(code, round, 101, { type: 'game:input', action: 'flap', flapId: 11 })).status, 204);
+    now += 10;
+    assert.equal((await host.input(code, round, 102, { type: 'game:input', action: 'flap', flapId: 10 })).status, 204);
+
+    const view = await read(await host(code));
+    const bird = message(view, 'game:state').world.players[0];
+    assert.equal(bird.lastFlapId, 11);
+    assert.equal(view.messages.filter(value => value.type === 'game:event' && value.kind === 'flap').length, 2);
+  } finally {
+    harness.close();
+  }
+});

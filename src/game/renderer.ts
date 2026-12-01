@@ -500,7 +500,7 @@ export function drawGameWorld(
   ctx.translate(shakeX, shakeY);
 
   if (world.gameId === 'flappy') {
-    drawFlappyWorld(ctx, world, selfId, time);
+    drawFlappyWorld(ctx, world, selfId, time, visibleLeft, visibleRight);
   } else if (world.gameId === 'hopper') {
     drawHopperWorld(ctx, world, selfId, time, visibleLeft, visibleRight);
   } else if (world.gameId === 'sprint') {
@@ -527,11 +527,14 @@ function drawFlappyWorld(
   world: GameWorldSnapshot,
   selfId: string,
   time: number,
+  visibleLeft: number,
+  visibleRight: number,
 ) {
   drawSkyBackdrop(ctx, world.worldScroll, time, false);
 
   // Pipes
   for (const pipe of world.pipes) {
+    if (pipe.x + pipe.width + 28 < visibleLeft || pipe.x - 28 > visibleRight) continue;
     const gapTop = pipe.gapY - pipe.gapHeight / 2;
     const gapBottom = pipe.gapY + pipe.gapHeight / 2;
     const mainColor = pipe.moving ? '#0EA5E9' : '#10B981';

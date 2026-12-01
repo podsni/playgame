@@ -34,6 +34,7 @@ import { drawGameWorld, drawTitleBackdrop } from '../game/renderer';
 import { ParticlePool } from '../game/particles';
 import { arcadeAudio } from '../game/audio';
 import { WorldInterpolation } from '../game/interpolation';
+import { FlappyPrediction } from '../game/flappyPrediction';
 import type { GameNetEvent } from '../network/useLobbySocket';
 
 interface GameArenaProps {
@@ -53,6 +54,7 @@ interface GameArenaProps {
   onSetOnGameEvent: (cb: ((ev: GameNetEvent) => void) | null) => void;
   onSendNetInput: (msg: {
     type: 'game:input';
+    flapId?: number;
     action: 'flap' | 'jump' | 'pump' | 'dash' | 'move';
     moveX?: number;
     moveY?: number;
@@ -126,6 +128,8 @@ export function GameArena({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wakeCanvasRef = useRef<(() => void) | null>(null);
   const [particles] = useState(() => new ParticlePool());
+  const [flappyPrediction] = useState(() => new FlappyPrediction());
+  const lastFlapIdRef = useRef(0);
   const bestScoreRef = useRef(0);
   const soloSimRef = useRef<SimBundle | null>(null);
   const soloEndedSentRef = useRef(false);
@@ -163,6 +167,7 @@ export function GameArena({
     modalCovered,
     mode,
     gameId,
+    speed,
     selfId,
     round: room ? `${room.code}/${room.currentRound}/${room.roundStartedAt ?? 0}` : '',
     phase: room?.phase,
@@ -175,6 +180,7 @@ export function GameArena({
     modalCovered,
     mode,
     gameId,
+    speed,
     selfId,
     round: room ? `${room.code}/${room.currentRound}/${room.roundStartedAt ?? 0}` : '',
     phase: room?.phase,
@@ -211,7 +217,7 @@ export function GameArena({
 
     if (ev.kind === 'flap') {
       particles.burst(ev.x - 10, ev.y + 4, 5, '#FFFBF0', 'feather', 40, 125, 160);
-      if (isMine) arcadeAudio.playFlap();
+      if (isMine && propsRef.current.mode !== 'multiplayer') arcadeAudio.playFlap();
     } else if (ev.kind === 'score') {
       particles.burst(ev.x, ev.y, 8, '#FACC15', 'star', 70, 180, 140);
       if (isMine) arcadeAudio.playScore();
@@ -294,8 +300,17 @@ export function GameArena({
     const p = propsRef.current;
     if (p.screenState !== 'playing' || (p.mode === 'multiplayer' && p.phase !== 'playing')) return;
     if (p.gameId === 'flappy') {
-      pendingEdgeRef.current.flap = true;
-      if (p.mode === 'multiplayer') p.onSendNetInput({ type: 'game:input', action: 'flap' });
+      if (p.mode === 'multiplayer') {
+        const bird = worldRef.current?.players.find(player => player.id === p.selfId);
+        if (!bird?.alive) return;
+        const flapId = Math.max(lastFlapIdRef.current + 1, Date.now() * 1000);
+        lastFlapIdRef.current = flapId;
+        flappyPrediction.tap(flapId, performance.now(), p.round);
+        arcadeAudio.playFlap();
+        p.onSendNetInput({ type: 'game:input', action: 'flap', flapId });
+      } else {
+        pendingEdgeRef.current.flap = true;
+      }
     } else if (p.gameId === 'hopper') {
       pendingEdgeRef.current.jump = true;
       if (p.mode === 'multiplayer') p.onSendNetInput({ type: 'game:input', action: 'jump' });
@@ -521,9 +536,13 @@ export function GameArena({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       const latestWorld = p.mode === 'solo' ? soloSimRef.current?.world ?? null : p.mode === 'multiplayer' ? worldRef.current : null;
-      const activeWorld = p.mode === 'multiplayer' && latestWorld && !isStaticBackdrop
+      let activeWorld = p.mode === 'multiplayer' && latestWorld && !isStaticBackdrop
         ? interpolation.sample(latestWorld, now, p.selfId, p.round)
         : latestWorld;
+      if (activeWorld && latestWorld?.gameId === 'flappy' && p.mode === 'multiplayer' &&
+          p.phase === 'playing' && !isStaticBackdrop && !latestWorld.roundEnded) {
+        activeWorld = flappyPrediction.sample(latestWorld, activeWorld, now, p.selfId, p.round, p.speed);
+      }
       const isPortraitMobile = p.mode !== 'title' && ch > cw * 1.12;
 
       // Determine horizontal visible window tuned for vertical mobile phones (WORLD_WIDTH = 960, WORLD_HEIGHT = 540)
@@ -698,7 +717,7 @@ export function GameArena({
       window.removeEventListener('resize', syncCanvasSize);
       wakeCanvasRef.current = null;
     };
-  }, [worldRef, particles]);
+  }, [worldRef, particles, flappyPrediction]);
 
   const activeGameMeta = GAME_CATALOG.find((g) => g.id === gameId) || GAME_CATALOG[0];
   const isHost = Boolean(room?.players.find((p) => p.id === selfId)?.isHost);

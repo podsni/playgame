@@ -59,6 +59,8 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
   let inputTimer: ReturnType<typeof setTimeout> | undefined;
   let inputController: AbortController | undefined;
   let inputBatch: Batch | null = null;
+  const flapRequests = new Set<AbortController>();
+  let queuedFlap: { message: ClientMessage; at: number } | null = null;
   let revision = -1;
   let sinceEvent = 0;
   let playerId = '';
@@ -82,6 +84,9 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
   }
 
   function clearRoundInput() {
+    for (const request of flapRequests) request.abort();
+    flapRequests.clear();
+    queuedFlap = null;
     clearTimeout(inputTimer);
     inputTimer = undefined;
     inputController?.abort();
@@ -115,6 +120,32 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
       signal,
       keepalive: pending?.actions[0]?.type === 'room:leave',
     });
+  }
+
+  function flushFlap() {
+    if (!session || roundStartedAt === undefined || !queuedFlap || flapRequests.size >= 2) return;
+    const latest = queuedFlap;
+    queuedFlap = null;
+    if (performance.now() - latest.at > 240) return;
+
+    const active = new AbortController();
+    flapRequests.add(active);
+    const timeout = setTimeout(() => active.abort(), 800);
+    const current = session;
+    const round = roundStartedAt;
+    const flapBatch = { actions: [latest.message], sequence: nextSequence() };
+    void requestRoom(current, flapBatch, active.signal, round)
+      .then(response => {
+        if ((response.status === 429 || response.status >= 500) &&
+            !active.signal.aborted && !queuedFlap && performance.now() - latest.at < 200) {
+          return requestRoom(current, flapBatch, active.signal, round);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timeout);
+        if (flapRequests.delete(active)) flushFlap();
+      });
   }
 
   function scheduleInput(delay: number) {
@@ -205,7 +236,12 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
           phase = message.room.phase;
           game = message.room.settings.gameId;
         }
-        receive(message);
+        if (message.type === 'game:state' && message.world.gameId === 'flappy') {
+          const oneWay = Math.min(120, (performance.now() - started) / 2);
+          receive({ ...message, ageMs: Math.min(180, (message.ageMs ?? 0) + oneWay) });
+        } else {
+          receive(message);
+        }
       }
       if ((phase === 'playing' && game !== 'snakes') || phase === 'countdown') {
         delay = Math.max(12, 95 - (performance.now() - started));
@@ -247,6 +283,11 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
       if (!session) return;
       if (message.type === 'game:input' && phase === 'playing' && game !== 'snakes' &&
           roundStartedAt !== undefined) {
+        if (game === 'flappy' && message.action === 'flap') {
+          queuedFlap = { message, at: performance.now() };
+          flushFlap();
+          return;
+        }
         if (message.action === 'move') {
           inputQueue = inputQueue.filter(action => action.type !== 'game:input' || action.action !== 'move');
         }

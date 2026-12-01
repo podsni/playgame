@@ -1,6 +1,6 @@
 import {
-  buildRoundStandings, createInitialSim, stepSimulation,
-  type PlayerInputFrame, type SimBundle,
+  buildRoundStandings, createInitialSim, flapBird, stepSimulation,
+  type PlayerInputFrame, type SimBundle, type SimEvent,
 } from '../game/rules';
 import {
   buildSnakesStandings, chooseTruthOrDare, createSnakesBoard,
@@ -63,7 +63,11 @@ export function snapshot(room: Room): RoomSnapshot {
 export function roomMessages(room: Room, sinceEvent: number): ServerMessage[] {
   const state = snapshot(room);
   const messages: ServerMessage[] = [];
-  if (room.sim) messages.push({ type: 'game:state', world: room.sim.world });
+  if (room.sim) {
+    const ageMs = room.settings.gameId === 'flappy' && room.phase === 'playing'
+      ? Math.max(0, Date.now() - room.lastTickAt) : undefined;
+    messages.push({ type: 'game:state', world: room.sim.world, ageMs });
+  }
   if (room.board) messages.push({ type: 'snakes:state', board: room.board });
   for (const { sequence, event } of room.events) {
     if (sequence > sinceEvent) messages.push(event);
@@ -163,6 +167,11 @@ function finishRound(room: Room, standings: RoundStanding[]) {
   room.phase = room.currentRound >= room.settings.totalRounds ? 'match_over' : 'round_over';
 }
 
+function recordGameEvent(room: Room, event: SimEvent) {
+  room.events.push({ sequence: ++room.eventSequence, event: { type: 'game:event', ...event } });
+  if (room.events.length > SKIP_EVENTS_AFTER) room.events.splice(0, room.events.length - SKIP_EVENTS_AFTER);
+}
+
 export function advanceRoom(room: Room, now: number) {
   if (room.phase === 'countdown') {
     const before = room.countdownSeconds;
@@ -181,19 +190,18 @@ export function advanceRoom(room: Room, now: number) {
   while (elapsed > 0 && !sim.world.roundEnded) {
     const step = Math.min(TICK_MS, elapsed);
     for (const event of stepSimulation(sim, step / 1000, room.inputs)) {
-      room.events.push({ sequence: ++room.eventSequence, event: { type: 'game:event', ...event } });
+      recordGameEvent(room, event);
     }
     for (const input of Object.values(room.inputs)) {
       input.flapPressed = input.jumpPressed = input.pumpPressed = input.dashPressed = false;
     }
     elapsed -= step;
   }
-  if (room.events.length > SKIP_EVENTS_AFTER) room.events.splice(0, room.events.length - SKIP_EVENTS_AFTER);
   if (sim.world.roundEnded) finishRound(room, buildRoundStandings(sim.world, room.players));
   return true;
 }
 
-function gameInput(room: Room, actor: LobbyPlayer, message: Extract<ClientMessage, { type: 'game:input' }>) {
+function gameInput(room: Room, actor: LobbyPlayer, message: Extract<ClientMessage, { type: 'game:input' }>, now: number) {
   if (room.phase !== 'playing') return;
   const board = room.board;
   if (board) {
@@ -208,9 +216,23 @@ function gameInput(room: Room, actor: LobbyPlayer, message: Extract<ClientMessag
     return;
   }
 
+  if (message.action === 'flap') {
+    const sim = room.sim;
+    if (sim?.world.gameId !== 'flappy') return;
+    const bird = sim.world.players.find(player => player.id === actor.id);
+    if (!bird?.alive) return;
+    const id = message.flapId;
+    if (id !== undefined && (!Number.isSafeInteger(id) || id <= (bird.lastFlapId ?? 0))) return;
+    // Advance the room to the arrival of the input so a flap cannot affect earlier ticks.
+    advanceRoom(room, now);
+    if (!bird.alive || room.phase !== 'playing') return;
+    if (id !== undefined) bird.lastFlapId = id;
+    recordGameEvent(room, flapBird(sim.world, sim.meta, bird));
+    return;
+  }
+
   const input = room.inputs[actor.id] ?? (room.inputs[actor.id] = {});
   switch (message.action) {
-    case 'flap': input.flapPressed = true; break;
     case 'jump': input.jumpPressed = true; break;
     case 'pump': input.pumpPressed = true; break;
     case 'dash': input.dashPressed = true; break;
@@ -272,7 +294,7 @@ export function applyAction(room: Room, id: string, message: ClientMessage, now:
       for (const player of room.players) player.ready = player.isHost;
       break;
     case 'game:input':
-      gameInput(room, actor, message);
+      gameInput(room, actor, message, now);
       break;
   }
 }
