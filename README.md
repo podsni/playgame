@@ -24,9 +24,9 @@
 
 - **5 Game Pesta Lengkap dalam Satu Aplikasi**: Mulai dari aksi refleks cepat (**Flappy Lomba**, **Lompat Awan**, **Tarik Kilat**, **Tangkap Bintang**) hingga game papan sosial 49 petak (**Ular Tangga Truth or Dare**).
 - **1 hingga 8 Pemain (Solo, Lokal Pass & Play, dan Daring Lintas HP)**: Setiap pemain dapat memilih nama bebas dan salah satu dari **8 warna karakter khas** (*Jingga Senja, Biru Samudra, Hijau Zamrud, Merah Koral, Kuning Mentari, Ungu Anggrek, Toska Karang, Pink Sakura*).
-- **Ruang Lobi Kustom + Kode QR Instan**: Host membuat ruang, mengatur jenis game, batas pemain (`2–8`), kecepatan (`Santai` / `Standar` / `Cepat`), serta jumlah ronde (`1` / `3` / `5`), lalu membagikan **QR Code** atau kode 6 karakter.
+- **Ruang Lobi Kustom + Kode QR Instan**: Host membuat ruang, mengatur jenis game, batas pemain (`1–8`), kecepatan (`Santai` / `Standar` / `Cepat`), serta jumlah ronde (`1` / `3` / `5`), lalu membagikan **QR Code** atau kode 6 karakter.
 - **Pemindai QR 3-Jalur**: Mendukung kamera belakang langsung (*live camera viewfinder*), unggah foto/screenshot QR dari galeri HP, maupun ketik kode/tautan manual.
-- **Simulasi Server-Otoritatif**: Seluruh pergerakan multiplayer dan giliran papan diproses terpusat di server Express + WebSocket (`ws`) agar adil dan sinkron di semua layar.
+- **Simulasi Server-Otoritatif**: Seluruh pergerakan multiplayer dan giliran papan diproses oleh server agar sinkron di semua layar. Hosting Node.js menggunakan WebSocket. ChatGPT Sites menggunakan Cloudflare Workers dan D1.
 - **Audio Arcade Prosedural**: Seluruh efek suara (kepak sayap, skor, boost, dash, lempar dadu, naik tangga, meluncur ular, kartu terbuka, hitungan mundur, dan kemenangan) dihasilkan langsung lewat **Web Audio API** tanpa file audio eksternal, lengkap dengan tombol bisukan (`M`).
 
 ---
@@ -85,7 +85,7 @@ Arena berdurasi **45 detik** untuk berebut **bintang biasa (`+1`)** dan **komet 
 
 ### Alur Bermain Bersama Lintas HP
 1. **Host** membuka menu **Ruang Lobi** → tab **Buat Ruang**.
-2. Isi nama pemain, pilih warna karakter, nama ruang, game awal, batas pemain (`2–8`), kecepatan (`Santai` / `Standar` / `Cepat`), dan jumlah ronde (`1` / `3` / `5`), lalu tekan **Buat Ruang**.
+2. Isi nama pemain, pilih warna karakter, nama ruang, game awal, batas pemain (`1–8`), kecepatan (`Santai` / `Standar` / `Cepat`), dan jumlah ronde (`1` / `3` / `5`), lalu tekan **Buat Ruang**.
 3. Ruang langsung menghasilkan **Kode Ruang 6 karakter** (tanpa huruf/angka ambigu seperti `0/O/1/I`) dan **QR Code Undangan**.
 4. **Teman (hingga 7 pemain lain)** membuka aplikasi di HP masing-masing lalu memilih salah satu cara bergabung:
    - Tekan **Scan QR** dan arahkan kamera ke QR di layar Host.
@@ -282,3 +282,13 @@ Lihat `.env.example` untuk konfigurasi standar:
 ## Dokumentasi Pengembang
 
 Untuk detail arsitektur internal, konvensi kode, aturan keamanan runtime server, panduan menambah game ke-6, dan daftar verifikasi perubahan, lihat [`AGENT.md`](./AGENT.md).
+
+## Deploy di ChatGPT Sites
+
+Jalankan `npm run build:sites` untuk membangun frontend dan Worker multiplayer.
+Arsip deploy memuat `dist/client/`, Worker di `dist/server/index.js`, manifest Sites,
+dan migrasi D1 dari `drizzle/`. Sites menyiapkan binding `DB` dan menjalankan migrasi
+saat publikasi. Untuk mengundang teman, buat ruang lalu bagikan tautan undangan,
+kode 6 karakter, atau QR. Kapasitas ruang mencakup Host.
+
+Untuk hosting Node.js, jalankan `npm run build` lalu `npm start`.

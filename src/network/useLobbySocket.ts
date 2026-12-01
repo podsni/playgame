@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { connectSitesLobby } from './sitesLobby';
 import type {
   ClientMessage,
   GameWorldSnapshot,
@@ -49,6 +50,7 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
   const [isFinalMatch, setIsFinalMatch] = useState(false);
   const [snakesBoard, setSnakesBoard] = useState<SnakesBoardState | null>(null);
 
+  const sitesRef = useRef<ReturnType<typeof connectSitesLobby> | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pendingQueueRef = useRef<ClientMessage[]>([]);
   const worldRef = useRef<GameWorldSnapshot | null>(null);
@@ -56,6 +58,10 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sendRaw = useCallback((msg: ClientMessage) => {
+    if (sitesRef.current) {
+      sitesRef.current.send(msg);
+      return;
+    }
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(msg));
@@ -66,8 +72,55 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
     }
   }, []);
 
+  const receive = useCallback((msg: ServerMessage) => {
+    if (msg.type === 'connected') {
+      setPlayerId(msg.playerId);
+    } else if (msg.type === 'room:state') {
+      setRoom(previous => JSON.stringify(previous) === JSON.stringify(msg.room) ? previous : msg.room);
+      if (msg.room.phase === 'waiting' || msg.room.phase === 'countdown') {
+        setRoundStandings(null);
+        setIsFinalMatch(false);
+        if (msg.room.phase === 'waiting') setSnakesBoard(null);
+      }
+    } else if (msg.type === 'room:error') {
+      setError(msg.message);
+    } else if (msg.type === 'room:kicked') {
+      setRoom(null);
+      worldRef.current = null;
+      setSnakesBoard(null);
+      setError(msg.message);
+    } else if (msg.type === 'game:state') {
+      worldRef.current = msg.world;
+    } else if (msg.type === 'snakes:state') {
+      setSnakesBoard(previous => JSON.stringify(previous) === JSON.stringify(msg.board) ? previous : msg.board);
+    } else if (msg.type === 'game:event') {
+      eventCbRef.current?.({
+        kind: msg.kind,
+        playerId: msg.playerId,
+        x: msg.x,
+        y: msg.y,
+      });
+    } else if (msg.type === 'game:round_summary') {
+      setRoom(previous => JSON.stringify(previous) === JSON.stringify(msg.room) ? previous : msg.room);
+      setRoundStandings(previous => JSON.stringify(previous) === JSON.stringify(msg.standings) ? previous : msg.standings);
+      setIsFinalMatch(msg.isFinalMatch);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setConnected(false);
+      return;
+    }
+    if (import.meta.env.MODE === 'sites') {
+      const transport = connectSitesLobby({ connection: setConnected, receive });
+      sitesRef.current = transport;
+      for (const message of pendingQueueRef.current.splice(0)) transport.send(message);
+      return () => {
+        transport.close();
+        sitesRef.current = null;
+      };
+    }
     let disposed = false;
 
     const connect = () => {
@@ -95,39 +148,7 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
           return;
         }
 
-        if (msg.type === 'connected') {
-          setPlayerId(msg.playerId);
-        } else if (msg.type === 'room:state') {
-          setRoom(msg.room);
-          setError(null);
-          if (msg.room.phase === 'waiting' || msg.room.phase === 'countdown') {
-            setRoundStandings(null);
-            setIsFinalMatch(false);
-            if (msg.room.phase === 'waiting') setSnakesBoard(null);
-          }
-        } else if (msg.type === 'room:error') {
-          setError(msg.message);
-        } else if (msg.type === 'room:kicked') {
-          setRoom(null);
-          worldRef.current = null;
-          setSnakesBoard(null);
-          setError(msg.message);
-        } else if (msg.type === 'game:state') {
-          worldRef.current = msg.world;
-        } else if (msg.type === 'snakes:state') {
-          setSnakesBoard(msg.board);
-        } else if (msg.type === 'game:event') {
-          eventCbRef.current?.({
-            kind: msg.kind,
-            playerId: msg.playerId,
-            x: msg.x,
-            y: msg.y,
-          });
-        } else if (msg.type === 'game:round_summary') {
-          setRoom(msg.room);
-          setRoundStandings(msg.standings);
-          setIsFinalMatch(msg.isFinalMatch);
-        }
+        receive(msg);
       };
 
       ws.onclose = () => {
@@ -152,7 +173,7 @@ export function useLobbySocket(enabled: boolean): UseLobbySocketResult {
         wsRef.current = null;
       }
     };
-  }, [enabled]);
+  }, [enabled, receive]);
 
   const setOnGameEvent = useCallback((cb: ((ev: GameNetEvent) => void) | null) => {
     eventCbRef.current = cb;

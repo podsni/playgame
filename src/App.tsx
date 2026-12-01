@@ -8,6 +8,7 @@ import {
 } from './shared/protocol';
 import { parseRoomCodeFromInput } from './game/rules';
 import { useLobbySocket } from './network/useLobbySocket';
+import { readRoomSession } from './network/sitesLobby';
 import { GameArena } from './components/GameArena';
 import { HomeHub } from './components/HomeHub';
 import { LobbyView } from './components/LobbyView';
@@ -32,7 +33,7 @@ export default function App() {
 
   const [screen, setScreen] = useState<AppScreenState>(() => {
     if (initialQuery.autostart) return 'playing';
-    if (initialQuery.roomCode) return 'lobby';
+    if (initialQuery.roomCode || readRoomSession()) return 'lobby';
     return 'title';
   });
 
@@ -76,7 +77,13 @@ export default function App() {
 
   // Sync authoritative multiplayer room phase into AppScreenState
   useEffect(() => {
-    if (!lobby.room) return;
+    if (!lobby.room) {
+      if (playMode === 'multiplayer') {
+        setPlayMode('title');
+        setScreen('lobby');
+      }
+      return;
+    }
     setPlayMode('multiplayer');
     setSelectedGame(lobby.room.settings.gameId);
 
@@ -87,7 +94,7 @@ export default function App() {
     } else if (lobby.room.phase === 'round_over' || lobby.room.phase === 'match_over') {
       setScreen('gameover');
     }
-  }, [lobby.room]);
+  }, [lobby.room, playMode]);
 
   // Mirror screen state to document.body.dataset.state for deterministic accessibility & automation
   useEffect(() => {

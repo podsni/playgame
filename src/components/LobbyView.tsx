@@ -478,7 +478,7 @@ export function LobbyView({
                       onChange={(e) => onUpdateSettings({ maxPlayers: Number(e.target.value) })}
                       className="px-3 py-1.5 rounded-xl bg-white border-2 border-slate-800 text-xs font-bold text-slate-900 tabular-nums"
                     >
-                      {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                         <option key={n} value={n} disabled={n < room.players.length}>
                           {n} Orang
                         </option>
