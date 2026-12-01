@@ -391,7 +391,7 @@ export function SnakesBoardGame({
               else onBackToTitle();
             }}
             aria-label={mode === 'multiplayer' && isHost ? 'Kembali ke lobi' : 'Kembali ke menu utama'}
-            className="arcade-btn w-10 h-10 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900 shrink-0"
+            className="arcade-btn w-11 h-11 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900 shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -410,7 +410,7 @@ export function SnakesBoardGame({
             <button
               type="button"
               onClick={() => setRosterOpen(true)}
-              className="arcade-btn min-h-[40px] px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap"
+              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap"
             >
               <Users className="w-4 h-4 text-orange-600" />
               <span>{board.players.length} Pemain</span>
@@ -420,7 +420,7 @@ export function SnakesBoardGame({
             type="button"
             onClick={() => setLegendOpen(true)}
             aria-label="Info petak spesial"
-            className="arcade-btn w-10 h-10 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900"
+            className="arcade-btn w-11 h-11 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900"
           >
             <HelpCircle className="w-5 h-5" />
           </button>
@@ -428,7 +428,7 @@ export function SnakesBoardGame({
             type="button"
             onClick={() => setMuted(arcadeAudio.toggleMute())}
             aria-label={muted ? 'Nyalakan suara' : 'Bisukan suara'}
-            className="arcade-btn w-10 h-10 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900"
+            className="arcade-btn w-11 h-11 rounded-xl bg-[#FFFBF0] hover:bg-amber-100 flex items-center justify-center text-slate-900"
           >
             {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
           </button>
@@ -436,9 +436,9 @@ export function SnakesBoardGame({
       </div>
 
       {/* Main Responsive Split: Center Illustrated Board + Mobile Bottom / Desktop Right Control Dock */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-center justify-start lg:justify-center gap-2 lg:gap-6 px-2.5 sm:px-5 pb-2.5 sm:pb-4 overflow-y-auto lg:overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-center justify-start lg:justify-center gap-2 lg:gap-6 px-2.5 sm:px-5 pb-4 overflow-y-auto overscroll-contain lg:overflow-hidden">
         {/* Illustrated Parchment Archipelago Board Frame */}
-        <div className="relative aspect-square w-full max-w-[min(94vw,49dvh)] sm:max-w-[min(86vw,56dvh)] lg:max-w-[min(84dvh,680px)] rounded-3xl overflow-hidden border-[3px] border-slate-900 shadow-[0_8px_0_#1E293B,0_16px_32px_rgba(15,23,42,0.28)] bg-[#FEF3C7] shrink-0">
+        <div className="relative aspect-square w-full max-w-[min(94vw,49dvh)] sm:max-w-[min(86vw,56dvh)] lg:max-w-[min(84dvh,680px)] rounded-3xl overflow-hidden border-[3px] border-slate-900 shadow-[0_8px_0_#1E293B,0_16px_32px_rgba(15,23,42,0.28)] bg-[#FEF3C7] shrink-0 lg:shrink">
           {/* Generated Archipelago Parchment Border Art */}
           {!backdropFailed && (
             <img
@@ -643,18 +643,19 @@ export function SnakesBoardGame({
                 return (
                   <div
                     key={p.id}
-                    style={{
-                      left: `${leftPct}%`,
-                      top: `${topPct}%`,
-                      backgroundColor: pal.body,
-                    }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300 ease-out rounded-full border-2 border-slate-950 flex items-center justify-center font-display font-extrabold text-white shadow-[0_3px_0_#1E293B] ${
-                      isTurn
-                        ? 'z-20 w-7 h-7 sm:w-8 sm:h-8 text-xs ring-2 ring-amber-300 scale-110'
-                        : 'z-10 w-5 h-5 sm:w-7 sm:h-7 text-[10px] sm:text-xs'
-                    }`}
+                    style={{ transform: `translate3d(${leftPct}%, ${topPct}%, 0)` }}
+                    className={`absolute inset-0 transition-transform duration-300 ease-out motion-reduce:transition-none ${isTurn ? 'z-20' : 'z-10'}`}
                   >
-                    {p.name.slice(0, 1).toUpperCase()}
+                    <div
+                      style={{ backgroundColor: pal.body }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 flex items-center justify-center font-display font-extrabold text-white shadow-[0_3px_0_#1E293B] ${
+                        isTurn
+                          ? 'w-7 h-7 sm:w-8 sm:h-8 text-xs ring-2 ring-amber-300'
+                          : 'w-5 h-5 sm:w-7 sm:h-7 text-[10px] sm:text-xs'
+                      }`}
+                    >
+                      {p.name.slice(0, 1).toUpperCase()}
+                    </div>
                   </div>
                 );
               })}
@@ -663,7 +664,7 @@ export function SnakesBoardGame({
         </div>
 
         {/* Control Dock: Bottom Thumb Zone on Mobile / Right Side Panel on Desktop */}
-        <div className="w-full max-w-[520px] lg:w-[340px] flex flex-col gap-2 sm:gap-3 min-h-0 shrink">
+        <div className="w-full max-w-[520px] lg:w-[340px] flex flex-col gap-2 sm:gap-3 shrink-0 min-w-0 lg:max-h-full lg:overflow-y-auto lg:overscroll-contain">
           {/* Live Narration Banner */}
           <div
             data-testid="snakes-event-feed"

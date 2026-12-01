@@ -56,8 +56,8 @@ function updateSettings(room: Room, input: Partial<RoomSettings> | undefined) {
 }
 
 export function snapshot(room: Room): RoomSnapshot {
-  const { code, settings, phase, currentRound, countdownSeconds, players } = room;
-  return { code, settings, phase, currentRound, countdownSeconds, players };
+  const { code, settings, phase, currentRound, countdownSeconds, players, roundStartedAt } = room;
+  return { code, settings, phase, currentRound, countdownSeconds, players, roundStartedAt };
 }
 
 export function roomMessages(room: Room, sinceEvent: number): ServerMessage[] {
@@ -133,6 +133,7 @@ export function removePlayer(room: Room, id: string) {
 }
 
 function startRound(room: Room, now: number) {
+  room.roundStartedAt = now;
   room.inputs = {};
   room.events = [];
   room.standings = null;

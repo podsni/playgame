@@ -33,6 +33,7 @@ import {
 import { drawGameWorld, drawTitleBackdrop } from '../game/renderer';
 import { ParticlePool } from '../game/particles';
 import { arcadeAudio } from '../game/audio';
+import { WorldInterpolation } from '../game/interpolation';
 import type { GameNetEvent } from '../network/useLobbySocket';
 
 interface GameArenaProps {
@@ -123,7 +124,9 @@ export function GameArena({
   onReturnLobby,
 }: GameArenaProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const particlesRef = useRef<ParticlePool>(new ParticlePool());
+  const wakeCanvasRef = useRef<(() => void) | null>(null);
+  const [particles] = useState(() => new ParticlePool());
+  const bestScoreRef = useRef(0);
   const soloSimRef = useRef<SimBundle | null>(null);
   const soloEndedSentRef = useRef(false);
   const hitstopRef = useRef(0);
@@ -161,6 +164,8 @@ export function GameArena({
     mode,
     gameId,
     selfId,
+    round: room ? `${room.code}/${room.currentRound}/${room.roundStartedAt ?? 0}` : '',
+    phase: room?.phase,
     onSendNetInput,
     onSoloGameOver,
     onTogglePause,
@@ -171,27 +176,37 @@ export function GameArena({
     mode,
     gameId,
     selfId,
+    round: room ? `${room.code}/${room.currentRound}/${room.roundStartedAt ?? 0}` : '',
+    phase: room?.phase,
     onSendNetInput,
     onSoloGameOver,
     onTogglePause,
   };
 
+  useEffect(() => {
+    wakeCanvasRef.current?.();
+  }, [mode, screenState, modalCovered, gameId, room?.phase, room?.currentRound, room?.roundStartedAt, soloRunKey]);
+
+  useEffect(() => {
+    cameraXRef.current = null;
+    lastNetMoveSentRef.current = '';
+  }, [mode, gameId, room?.code, room?.currentRound, room?.roundStartedAt, room?.phase]);
+
   const [muted, setMuted] = useState(false);
-  const [hud, setHud] = useState<HudSnapshot>({
+  const [hud, setHud] = useState<HudSnapshot>(() => ({
     score: 0,
     best: loadBestScore(gameId),
     timeRemaining: 0,
     alive: true,
     standingsMini: [],
-  });
-  const [frozenSoloStats, setFrozenSoloStats] = useState<{ score: number; best: number }>({
+  }));
+  const [frozenSoloStats, setFrozenSoloStats] = useState<{ score: number; best: number }>(() => ({
     score: 0,
     best: loadBestScore(gameId),
-  });
+  }));
 
   // Trigger visual/audio juice on simulation or network events
   const triggerJuiceEvent = (ev: GameNetEvent) => {
-    const particles = particlesRef.current;
     const isMine = ev.playerId === propsRef.current.selfId;
 
     if (ev.kind === 'flap') {
@@ -251,7 +266,7 @@ export function GameArena({
         speed,
       );
       soloEndedSentRef.current = false;
-      particlesRef.current.clear();
+      particles.clear();
       keysHeldRef.current.clear();
       touchHeldRef.current = { left: false, right: false, up: false, down: false };
       touchAnalogRef.current = { active: false, x: 0, y: 0, pointerId: null };
@@ -261,6 +276,7 @@ export function GameArena({
       hitstopRef.current = 0;
       traumaRef.current = 0;
       const best = loadBestScore(gameId);
+      bestScoreRef.current = best;
       setHud({
         score: 0,
         best,
@@ -271,12 +287,12 @@ export function GameArena({
     } else {
       soloSimRef.current = null;
     }
-  }, [mode, gameId, speed, playerName, colorIndex, selfId, soloRunKey]);
+  }, [mode, gameId, speed, playerName, colorIndex, selfId, soloRunKey, particles]);
 
   // Helper to dispatch one-shot primary action (flap / jump / pump / dash)
   const firePrimaryAction = () => {
     const p = propsRef.current;
-    if (p.screenState !== 'playing') return;
+    if (p.screenState !== 'playing' || (p.mode === 'multiplayer' && p.phase !== 'playing')) return;
     if (p.gameId === 'flappy') {
       pendingEdgeRef.current.flap = true;
       if (p.mode === 'multiplayer') p.onSendNetInput({ type: 'game:input', action: 'flap' });
@@ -346,6 +362,11 @@ export function GameArena({
       touchHeldRef.current = { left: false, right: false, up: false, down: false };
       touchAnalogRef.current = { active: false, x: 0, y: 0, pointerId: null };
       rockerPointerRef.current = null;
+      const p = propsRef.current;
+      if (p.mode === 'multiplayer' && p.phase === 'playing' && (p.gameId === 'hopper' || p.gameId === 'stars')) {
+        lastNetMoveSentRef.current = '';
+        p.onSendNetInput({ type: 'game:input', action: 'move', moveX: 0, moveY: 0, heldLeft: false, heldRight: false });
+      }
       if (joystickKnobRef.current) {
         joystickKnobRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
       }
@@ -368,18 +389,22 @@ export function GameArena({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     let rafId = 0;
     let lastTime = performance.now();
     let elapsedClock = 0;
     let hudThrottle = 0;
-    let lastDrawAt = 0;
     let lastDrawnSignature = '';
-
+    let dpr = 1;
+    const interpolation = new WorldInterpolation();
+    const coarsePointer = window.matchMedia('(any-pointer: coarse)');
+    const wake = () => {
+      if (!rafId && !document.hidden) rafId = requestAnimationFrame(frame);
+    };
     const syncCanvasSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, coarsePointer.matches ? 1.25 : 1.5);
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -387,34 +412,28 @@ export function GameArena({
         canvas.height = Math.round(h * dpr);
         lastDrawnSignature = '';
       }
+      wake();
     };
 
-    syncCanvasSize();
-    const ro = new ResizeObserver(syncCanvasSize);
-    ro.observe(canvas);
-
     const frame = (now: number) => {
+      rafId = 0;
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
       const dt = Math.min(Math.max(rawDt, 0), 0.05);
 
       const p = propsRef.current;
       const isStaticBackdrop =
-        p.modalCovered ||
+        p.modalCovered || p.phase === 'countdown' ||
         p.screenState === 'title' ||
         p.screenState === 'lobby' ||
         p.screenState === 'paused' ||
         p.screenState === 'gameover';
-      const sig = `${p.screenState}:${p.mode}:${p.gameId}:${canvas.width}x${canvas.height}`;
+      const sig = `${p.screenState}:${p.mode}:${p.gameId}:${p.phase}:${p.modalCovered}:${p.round}:${canvas.width}x${canvas.height}`;
 
       // When showing HomeHub or static modals, draw crisp scenic backdrop once per resize/state change to save mobile battery & CPU
-      if (isStaticBackdrop && sig === lastDrawnSignature) {
-        rafId = requestAnimationFrame(frame);
-        return;
-      }
+      if (isStaticBackdrop && sig === lastDrawnSignature) return;
 
       elapsedClock += dt;
-      lastDrawAt = now;
       lastDrawnSignature = sig;
 
       // Decay hitstop & trauma shake in real dt
@@ -427,7 +446,7 @@ export function GameArena({
       const shakeY = shakeMag > 0.1 ? (Math.random() * 2 - 1) * shakeMag : 0;
 
       if (p.screenState === 'playing') {
-        particlesRef.current.update(dt);
+        particles.update(dt);
       }
 
       // Compute directional inputs from keyboard + mobile touch rocker / analog joystick
@@ -444,7 +463,7 @@ export function GameArena({
       const moveY = analog.active ? analog.y : kbY;
 
       // Send throttled directional changes in multiplayer when active
-      if (p.mode === 'multiplayer' && p.screenState === 'playing' && (p.gameId === 'hopper' || p.gameId === 'stars')) {
+      if (p.mode === 'multiplayer' && p.phase === 'playing' && p.screenState === 'playing' && (p.gameId === 'hopper' || p.gameId === 'stars')) {
         const qx = Math.round(moveX * 10) / 10;
         const qy = Math.round(moveY * 10) / 10;
         const moveSig = `${qx},${qy},${left ? 1 : 0},${right ? 1 : 0}`;
@@ -487,6 +506,7 @@ export function GameArena({
           soloEndedSentRef.current = true;
           const finalScore = Math.floor(soloSimRef.current.world.players[0]?.score ?? 0);
           const best = saveBestScore(p.gameId, finalScore);
+          bestScoreRef.current = best;
           setFrozenSoloStats({ score: finalScore, best });
           setTimeout(() => {
             p.onSoloGameOver(finalScore);
@@ -497,11 +517,13 @@ export function GameArena({
       // Render world scaled crisply into viewport with smart portrait mobile camera zoom & zero HUD/thumb overlap
       const cw = canvas.width;
       const ch = canvas.height;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-      const activeWorld = p.mode === 'solo' ? soloSimRef.current?.world ?? null : p.mode === 'multiplayer' ? worldRef.current : null;
+      const latestWorld = p.mode === 'solo' ? soloSimRef.current?.world ?? null : p.mode === 'multiplayer' ? worldRef.current : null;
+      const activeWorld = p.mode === 'multiplayer' && latestWorld && !isStaticBackdrop
+        ? interpolation.sample(latestWorld, now, p.selfId, p.round)
+        : latestWorld;
       const isPortraitMobile = p.mode !== 'title' && ch > cw * 1.12;
 
       // Determine horizontal visible window tuned for vertical mobile phones (WORLD_WIDTH = 960, WORLD_HEIGHT = 540)
@@ -602,7 +624,7 @@ export function GameArena({
           ctx,
           activeWorld,
           p.selfId,
-          particlesRef.current,
+          particles,
           elapsedClock,
           shakeX,
           shakeY,
@@ -614,12 +636,12 @@ export function GameArena({
 
       // Throttle React HUD sync to ~10Hz (discrete integers only)
       hudThrottle += dt;
-      if (hudThrottle >= 0.1 && activeWorld && (p.screenState === 'playing' || p.screenState === 'paused')) {
+      if (hudThrottle >= 0.1 && latestWorld && (p.screenState === 'playing' || p.screenState === 'paused')) {
         hudThrottle = 0;
-        const me = activeWorld.players.find((pl) => pl.id === p.selfId);
+        const me = latestWorld.players.find((pl) => pl.id === p.selfId);
         const myScore = Math.floor(me?.score ?? 0);
-        const best = p.mode === 'solo' ? Math.max(loadBestScore(p.gameId), myScore) : 0;
-        const standingsMini = [...activeWorld.players]
+        const best = p.mode === 'solo' ? Math.max(bestScoreRef.current, myScore) : 0;
+        const standingsMini = [...latestWorld.players]
           .sort((a, b) => b.score - a.score)
           .slice(0, 5)
           .map((pl) => ({
@@ -634,32 +656,49 @@ export function GameArena({
           if (
             prev.score === myScore &&
             prev.best === best &&
-            Math.ceil(prev.timeRemaining) === Math.ceil(activeWorld.timeRemaining) &&
+            Math.ceil(prev.timeRemaining) === Math.ceil(latestWorld.timeRemaining) &&
             prev.alive === (me?.alive ?? true) &&
             prev.standingsMini.length === standingsMini.length &&
-            prev.standingsMini.every((s, i) => s.id === standingsMini[i].id && s.score === standingsMini[i].score)
+            prev.standingsMini.every((s, i) => s.id === standingsMini[i].id && s.score === standingsMini[i].score && s.alive === standingsMini[i].alive)
           ) {
             return prev;
           }
           return {
             score: myScore,
             best,
-            timeRemaining: activeWorld.timeRemaining,
+            timeRemaining: latestWorld.timeRemaining,
             alive: me?.alive ?? true,
             standingsMini,
           };
         });
       }
 
-      rafId = requestAnimationFrame(frame);
+      if (!isStaticBackdrop) wake();
     };
 
-    rafId = requestAnimationFrame(frame);
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        lastTime = performance.now();
+        wake();
+      }
+    };
+    const ro = new ResizeObserver(syncCanvasSize);
+    ro.observe(canvas);
+    window.addEventListener('resize', syncCanvasSize);
+    document.addEventListener('visibilitychange', onVisibility);
+    wakeCanvasRef.current = wake;
+    syncCanvasSize();
     return () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('resize', syncCanvasSize);
+      wakeCanvasRef.current = null;
     };
-  }, [worldRef]);
+  }, [worldRef, particles]);
 
   const activeGameMeta = GAME_CATALOG.find((g) => g.id === gameId) || GAME_CATALOG[0];
   const isHost = Boolean(room?.players.find((p) => p.id === selfId)?.isHost);
@@ -685,13 +724,13 @@ export function GameArena({
 
       {/* World-Matched Low-Occlusion Playing HUD (pointer-events-none wrapper, no backdrop-filter) */}
       {showGameplayHud && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-5 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between px-2.5 pt-2.5 sm:p-5 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
           {/* Top Perimeter Row */}
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-1.5 sm:gap-3">
             {/* Top-Left Primary Score Cluster */}
-            <div className="flex items-start gap-4">
+            <div className="flex min-w-0 items-start gap-2 sm:gap-4">
               <div>
-                <div className="text-[11px] font-extrabold tracking-wider uppercase text-amber-100 hud-stroke-sm">
+                <div className="text-[10px] sm:text-[11px] font-extrabold tracking-wide uppercase text-amber-100 hud-stroke-sm">
                   {gameId === 'sprint' ? 'JARAK' : activeGameMeta.title}
                 </div>
                 <div
@@ -747,7 +786,7 @@ export function GameArena({
                 </div>
 
                 {/* Mobile Compact Leader Chip */}
-                <div className="flex md:hidden items-center gap-2 px-2.5 py-1 rounded-xl bg-[#FFFBF0]/95 border-2 border-slate-900 shadow-[0_2px_0_#1E293B] max-w-[140px]">
+                <div className="flex md:hidden items-center gap-2 px-2.5 py-1 rounded-xl bg-[#FFFBF0]/95 border-2 border-slate-900 shadow-[0_2px_0_#1E293B] min-w-0 max-w-[25vw] sm:max-w-[140px]">
                   <span className="text-[11px] font-extrabold text-amber-600 shrink-0">★</span>
                   <span className="text-[11px] font-bold text-slate-900 truncate">{hud.standingsMini[0].name}</span>
                   <span className="font-mono-code text-[11px] font-extrabold text-orange-700 tabular-nums shrink-0">

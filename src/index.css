@@ -2,6 +2,8 @@
 
 @layer base {
   :root {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
     --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -88,5 +90,25 @@
 @media (prefers-reduced-motion: reduce) {
   .arcade-btn {
     transition: none;
+  }
+}
+
+.lobby-shell {
+  height: 100dvh;
+  padding: max(0.625rem, env(safe-area-inset-top))
+    max(0.625rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom))
+    max(0.625rem, env(safe-area-inset-left));
+}
+
+.lobby-panel {
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  .lobby-shell {
+    padding: clamp(1rem, 4dvh, 1.5rem);
   }
 }

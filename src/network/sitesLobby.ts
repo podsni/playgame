@@ -54,6 +54,11 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
   let session = readRoomSession();
   let phase = '';
   let game = '';
+  let roundStartedAt: number | undefined;
+  let inputQueue: ClientMessage[] = [];
+  let inputTimer: ReturnType<typeof setTimeout> | undefined;
+  let inputController: AbortController | undefined;
+  let inputBatch: Batch | null = null;
   let revision = -1;
   let sinceEvent = 0;
   let playerId = '';
@@ -76,7 +81,17 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
     return sequence;
   }
 
+  function clearRoundInput() {
+    clearTimeout(inputTimer);
+    inputTimer = undefined;
+    inputController?.abort();
+    inputController = undefined;
+    inputQueue = [];
+    inputBatch = null;
+  }
+
   function resetRoom() {
+    clearRoundInput();
     clearTimeout(timer);
     controller?.abort();
     controller = undefined;
@@ -85,20 +100,53 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
     sinceEvent = 0;
     playerId = '';
     phase = game = '';
+    roundStartedAt = undefined;
     queue = [];
     batch = null;
     saveSession(null);
   }
 
-  async function requestRoom(current: RoomSession, pending: Batch | null, signal?: AbortSignal) {
+  async function requestRoom(current: RoomSession, pending: Batch | null, signal?: AbortSignal, inputRound?: number) {
     const localPoll = pending || { actions: [], sequence: 0 };
     return await fetch(`/api/rooms/${encodeURIComponent(current.code)}/sync`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: current.token, revision, sinceEvent, ...localPoll }),
+      body: JSON.stringify({ token: current.token, revision, sinceEvent, ...localPoll, inputRound }),
       signal,
       keepalive: pending?.actions[0]?.type === 'room:leave',
     });
+  }
+
+  function scheduleInput(delay: number) {
+    if (closed || inputController || (inputTimer !== undefined && delay > 0)) return;
+    clearTimeout(inputTimer);
+    inputTimer = setTimeout(() => {
+      inputTimer = undefined;
+      void sendRoundInput();
+    }, delay);
+  }
+
+  async function sendRoundInput() {
+    if ((!inputBatch && !inputQueue.length) || !session || inputController || roundStartedAt === undefined) return;
+    const active = new AbortController();
+    inputController = active;
+    const timeout = setTimeout(() => active.abort(), 2000);
+    if (!inputBatch) inputBatch = { sequence: nextSequence(), actions: inputQueue.splice(0, 8) };
+    let retry = false;
+    try {
+      const response = await requestRoom(session, inputBatch, active.signal, roundStartedAt);
+      retry = response.status === 429 || response.status >= 500;
+    } catch {
+      // A new input takes precedence over an action whose timing may already have passed.
+      retry = true;
+    } finally {
+      clearTimeout(timeout);
+      if (inputController === active) {
+        inputController = undefined;
+        if (!retry || inputQueue.length) inputBatch = null;
+        if (inputBatch || inputQueue.length) scheduleInput(retry ? 95 : 0);
+      }
+    }
   }
 
   function schedule(delay: number) {
@@ -112,6 +160,7 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
     controller = active;
     const timeout = setTimeout(() => active.abort(), 9000);
     const current = session;
+    const started = performance.now();
     let delay = 600;
     try {
       if (!current) {
@@ -150,13 +199,19 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
       }
       for (const message of data.messages) {
         if (message.type === 'room:state' || message.type === 'game:round_summary') {
+          const nextRound = message.room.roundStartedAt;
+          if (nextRound !== roundStartedAt || message.room.phase !== 'playing') clearRoundInput();
+          roundStartedAt = nextRound;
           phase = message.room.phase;
           game = message.room.settings.gameId;
         }
         receive(message);
       }
-      delay = phase === 'countdown' || (phase === 'playing' && game !== 'snakes') ? 75
-        : phase === 'playing' ? 240 : 500;
+      if ((phase === 'playing' && game !== 'snakes') || phase === 'countdown') {
+        delay = Math.max(12, 95 - (performance.now() - started));
+      } else {
+        delay = phase === 'playing' ? 180 : 450;
+      }
     } catch {
       if (controller !== active || closed) return;
       setConnection(false);
@@ -190,6 +245,16 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
         session = createSession(message.type === 'room:create' ? makeCode() : message.code);
       }
       if (!session) return;
+      if (message.type === 'game:input' && phase === 'playing' && game !== 'snakes' &&
+          roundStartedAt !== undefined) {
+        if (message.action === 'move') {
+          inputQueue = inputQueue.filter(action => action.type !== 'game:input' || action.action !== 'move');
+        }
+        if (inputQueue.length >= 8) inputQueue.shift();
+        inputQueue.push(message);
+        scheduleInput(message.action === 'move' && inputQueue.length === 1 ? 24 : 0);
+        return;
+      }
       if (message.type === 'game:input' && message.action === 'move') {
         queue = queue.filter(action => action.type !== 'game:input' || action.action !== 'move');
       }
@@ -198,6 +263,7 @@ export function connectSitesLobby({ connection, receive }: Callbacks) {
     },
     close() {
       closed = true;
+      clearRoundInput();
       clearTimeout(timer);
       controller?.abort();
       controller = undefined;

@@ -30,11 +30,16 @@ function createHarness() {
   function client(number: number) {
     const token = number.toString(16).padStart(32, '0');
     let sequence = 0;
-    return (code: string, ...actions: ClientMessage[]) => worker.fetch(
+    const request = (code: string, actions: ClientMessage[], requestSequence: number, inputRound?: number) => worker.fetch(
       new Request(`https://playgame.test/api/rooms/${code}/sync`, {
         method: 'POST',
-        body: JSON.stringify({ token, sequence: ++sequence, actions }),
+        body: JSON.stringify({ token, sequence: requestSequence, actions, inputRound }),
       }), env);
+    return Object.assign(
+      (code: string, ...actions: ClientMessage[]) => request(code, actions, ++sequence),
+      { input: (code: string, round: number, inputSequence: number, ...actions: ClientMessage[]) =>
+          request(code, actions, inputSequence, round) },
+    );
   }
 
   return { client, close: () => database.close() };
@@ -123,6 +128,47 @@ test('a room capped at one starts and synchronizes every arcade game', async () 
       assert.ok(Number.isFinite(world.players[0].x));
       await read(await host(code, { type: 'room:return_lobby' }));
     }
+  } finally {
+    harness.close();
+  }
+});
+
+test('arcade input is independent of sync, idempotent, and expires with its round', async t => {
+  const harness = createHarness();
+  let now = 100_000;
+  t.mock.method(Date, 'now', () => now);
+  try {
+    const host = harness.client(1);
+    const code = 'F4ST34';
+    await read(await host(code, create('flappy', 1)));
+    const started = await read(await host(code, { type: 'room:start' }));
+    const round = message(started, 'room:state').room.roundStartedAt;
+    assert.equal(round, now);
+    now += 2600;
+    const active = await read(await host(code));
+    assert.equal(message(active, 'room:state').room.phase, 'playing');
+
+    const flap: ClientMessage = { type: 'game:input', action: 'flap' };
+    const sent = await host.input(code, round!, 100, flap);
+    assert.equal(sent.status, 204);
+    now += 100;
+    const applied = await read(await host(code));
+    const firstFlap = message(applied, 'game:state').world.players[0].flapImpulseAt;
+    assert.ok(firstFlap > 0);
+    assert.equal((await host.input(code, round!, 100, flap)).status, 204);
+    now += 100;
+    const deduped = await read(await host(code));
+    assert.equal(message(deduped, 'game:state').world.players[0].flapImpulseAt, firstFlap);
+
+    const waiting = await read(await host(code, { type: 'room:return_lobby' }));
+    assert.equal(message(waiting, 'room:state').room.phase, 'waiting');
+    await read(await host(code, { type: 'room:start' }));
+    now += 2600;
+    await read(await host(code));
+    assert.equal((await host.input(code, round!, 101, flap)).status, 204);
+    now += 100;
+    const restarted = await read(await host(code));
+    assert.equal(message(restarted, 'game:state').world.players[0].flapImpulseAt, 0);
   } finally {
     harness.close();
   }

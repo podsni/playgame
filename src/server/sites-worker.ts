@@ -18,6 +18,7 @@ interface Env {
 interface Member {
   seen: number;
   sequence: number;
+  inputSequence?: number;
 }
 
 interface StoredRoom {
@@ -36,6 +37,7 @@ interface SyncRequest {
   sinceEvent?: number;
   sequence?: number;
   actions?: ClientMessage[];
+  inputRound?: number;
 }
 
 export interface SyncResponse {
@@ -87,7 +89,7 @@ async function syncRoom(request: Request, db: Env['DB'], code: string) {
     return problem('Permintaan tidak valid.', 400);
   }
 
-  const { token, revision, sinceEvent = 0, sequence = 0, actions = [] } = payload ?? {};
+  const { token, revision, sinceEvent = 0, sequence = 0, actions = [], inputRound } = payload ?? {};
   if (typeof token !== 'string' || !SESSION_TOKEN.test(token) ||
       !Array.isArray(actions) || actions.length > 12 ||
       actions.some(action => !action || typeof action.type !== 'string') ||
@@ -99,6 +101,12 @@ async function syncRoom(request: Request, db: Env['DB'], code: string) {
   const playerId = 'p_' + Array.from(new Uint8Array(hash).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
   const cursor = Number.isSafeInteger(sinceEvent) && sinceEvent >= 0 ? sinceEvent : 0;
   const first = actions[0];
+  const inputOnly = inputRound !== undefined;
+  if (inputOnly && (!Number.isSafeInteger(inputRound) || !actions.length ||
+      actions.some(action => action.type !== 'game:input' ||
+        !['flap', 'jump', 'pump', 'dash', 'move'].includes(action.action)))) {
+    return problem('Aksi permainan tidak valid.', 400);
+  }
 
   for (let attempt = 0; attempt < 12; attempt++) {
     const now = Date.now();
@@ -151,7 +159,14 @@ async function syncRoom(request: Request, db: Env['DB'], code: string) {
       dirty = true;
     }
 
-    if (actions.length && sequence > member.sequence) {
+    if (inputOnly) {
+      if (room.phase === 'playing' && !room.board && room.roundStartedAt === inputRound &&
+          sequence > (member.inputSequence ?? 0)) {
+        for (const action of actions) applyAction(room, playerId, action, now);
+        member.inputSequence = sequence;
+        dirty = true;
+      }
+    } else if (actions.length && sequence > member.sequence) {
       for (const action of actions) applyAction(room, playerId, action, now);
       member.sequence = sequence;
       for (const id of Object.keys(members)) {
@@ -161,7 +176,7 @@ async function syncRoom(request: Request, db: Env['DB'], code: string) {
     }
 
     const host = room.players.find(player => player.isHost);
-    if (host?.id === playerId || now - room.lastTickAt >= 220) {
+    if (!inputOnly && (host?.id === playerId || now - room.lastTickAt >= 180)) {
       dirty = advanceRoom(room, now) || dirty;
     }
 
@@ -174,6 +189,7 @@ async function syncRoom(request: Request, db: Env['DB'], code: string) {
       if (!result.meta.changes) continue;
     }
 
+    if (inputOnly) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
     const nextRevision = row.revision + Number(dirty);
     const messages = revision === nextRevision ? [] : roomMessages(room, cursor);
     return json({ revision: nextRevision, eventSequence: room.eventSequence, playerId, messages } satisfies SyncResponse);

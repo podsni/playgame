@@ -186,29 +186,29 @@ export function LobbyView({
     const emptySlots = Math.max(0, room.settings.maxPlayers - room.players.length);
 
     return (
-      <div className="fixed inset-0 z-20 h-[100dvh] flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="arcade-panel w-full max-w-5xl rounded-3xl p-4 sm:p-6 my-auto max-h-[94dvh] overflow-y-auto">
+      <div className="lobby-shell fixed inset-0 z-20 flex w-full items-center justify-center">
+        <div data-testid="waiting-room" className="lobby-panel arcade-panel w-full min-w-0 max-w-5xl rounded-3xl p-3 sm:p-6">
           {/* Room Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-slate-200">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-slate-600">
                 <span>Ruang Lobi Daring</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{room.players.length}/{room.settings.maxPlayers} Pemain</span>
                 <span aria-hidden="true">·</span>
                 <span>{room.settings.totalRounds} Ronde</span>
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 truncate">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 [overflow-wrap:anywhere]">
                 {room.settings.roomName}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-100 border-2 border-slate-800 flex items-center gap-2">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
+              <div className="px-2 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-100 border-2 border-slate-800 flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-600">KODE</span>
                 <span
                   data-testid="room-code-display"
-                  className="font-mono-code text-base sm:text-xl font-bold tracking-wider text-slate-900"
+                  className="font-mono-code text-sm sm:text-xl font-bold tracking-wide text-slate-900"
                 >
                   {room.code}
                 </span>
@@ -216,7 +216,7 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="arcade-btn min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
+                className="arcade-btn min-h-[44px] shrink-0 px-2.5 sm:px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-slate-900 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Tersalin!' : 'Salin Tautan'}
@@ -225,7 +225,7 @@ export function LobbyView({
                 type="button"
                 onClick={onLeaveRoom}
                 aria-label="Keluar dari ruang lobi"
-                className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
+                className="arcade-btn min-h-[44px] min-w-[44px] justify-center px-2.5 sm:px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">Keluar</span>
@@ -242,10 +242,10 @@ export function LobbyView({
           {/* Main 2-Column Room Grid */}
           <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left 7 cols: QR Invite Card + 1–8 Players Grid */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="min-w-0 lg:col-span-7 space-y-4 sm:space-y-5">
               {/* QR Invite Banner */}
-              <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-sky-50 border-2 border-slate-800">
-                <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-xl bg-[#FFFBF0] border-2 border-slate-800 p-1.5 flex items-center justify-center shrink-0">
+              <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:gap-4 p-2.5 sm:p-4 rounded-2xl bg-sky-50 border-2 border-slate-800">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-xl bg-[#FFFBF0] border-2 border-slate-800 p-1.5 flex items-center justify-center shrink-0">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
@@ -257,25 +257,25 @@ export function LobbyView({
                     <QrCode className="w-12 h-12 text-slate-400" />
                   )}
                 </div>
-                <div className="text-center sm:text-left min-w-0 flex-1">
-                  <h2 className="font-display text-lg font-extrabold text-slate-900">
-                    Ajak Teman Lewat Scan QR
+                <div className="min-w-0 text-left">
+                  <h2 className="font-display text-base sm:text-lg font-extrabold leading-tight text-slate-900">
+                    Undang lewat QR
                   </h2>
-                  <p className="mt-1 text-sm text-slate-700 leading-relaxed">
-                    Scan QR ini langsung pakai kamera HP teman atau tombol <strong>Scan QR</strong> di Playgame untuk gabung otomatis ke ruang ini.
+                  <p className="mt-1 text-sm text-slate-700 leading-snug">
+                    Teman bisa memindai kode ini dengan kamera HP.
                   </p>
-                  <p className="mt-2 font-mono-code text-xs text-slate-500 truncate">{inviteUrl}</p>
+                  <p className="mt-2 hidden sm:block select-text font-mono-code text-xs text-slate-600 [overflow-wrap:anywhere]">{inviteUrl}</p>
                 </div>
               </div>
 
               {/* 1–8 Player Slots */}
               <div>
-                <div className="flex items-center justify-between mb-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 mb-2.5">
                   <h2 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
                     <Users className="w-4 h-4 text-orange-600" />
                     Daftar Pemain ({room.players.length}/{room.settings.maxPlayers})
                   </h2>
-                  <span className="text-xs font-semibold text-slate-500">Pilih warna karaktermu di bawah</span>
+                  <span className="text-xs font-semibold text-slate-600">{emptySlots > 0 ? `${emptySlots} slot tersedia` : 'Ruang penuh'}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="lobby-player-list">
@@ -327,7 +327,7 @@ export function LobbyView({
                             type="button"
                             onClick={() => onKickPlayer(p.id)}
                             aria-label={`Keluarkan ${p.name}`}
-                            className="w-9 h-9 rounded-lg border-2 border-slate-300 hover:border-rose-600 hover:bg-rose-50 text-slate-500 hover:text-rose-700 flex items-center justify-center shrink-0"
+                            className="w-11 h-11 rounded-lg border-2 border-slate-300 hover:border-rose-600 hover:bg-rose-50 text-slate-500 hover:text-rose-700 flex items-center justify-center shrink-0"
                           >
                             <UserX className="w-4 h-4" />
                           </button>
@@ -339,7 +339,7 @@ export function LobbyView({
                   {Array.from({ length: emptySlots }).map((_, idx) => (
                     <div
                       key={`empty-${idx}`}
-                      className="flex items-center gap-2.5 p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-400"
+                      className="hidden sm:flex items-center gap-2.5 p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-400"
                     >
                       <span className="w-9 h-9 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center shrink-0">
                         <UserPlus className="w-4 h-4" />
@@ -375,7 +375,7 @@ export function LobbyView({
             </div>
 
             {/* Right 5 cols: Game & Room Settings + Start/Ready CTA */}
-            <div className="lg:col-span-5 space-y-4">
+            <div className="min-w-0 lg:col-span-5 space-y-4">
               <div className="p-4 rounded-2xl bg-amber-50/70 border-2 border-slate-800 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -427,9 +427,9 @@ export function LobbyView({
 
                 {/* Speed & Rounds & Max Players controls */}
                 <div className="space-y-3 pt-2 border-t border-slate-300">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Kecepatan</span>
-                    <div className="flex items-center gap-1 p-1 bg-white rounded-xl border-2 border-slate-800">
+                    <div className="flex min-w-0 flex-1 basis-44 items-stretch gap-1 p-1 bg-white rounded-xl border-2 border-slate-800">
                       {(['santai', 'standar', 'cepat'] as SpeedPreset[]).map((sp) => (
                         <button
                           key={sp}
@@ -448,16 +448,16 @@ export function LobbyView({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Jumlah Ronde</span>
-                    <div className="flex items-center gap-1 p-1 bg-white rounded-xl border-2 border-slate-800">
+                    <div className="flex min-w-0 flex-1 basis-44 items-stretch gap-1 p-1 bg-white rounded-xl border-2 border-slate-800">
                       {[1, 3, 5].map((r) => (
                         <button
                           key={r}
                           type="button"
                           disabled={!isHost}
                           onClick={() => onUpdateSettings({ totalRounds: r })}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold tabular-nums whitespace-nowrap ${
+                          className={`flex-1 min-w-0 min-h-[44px] px-1 py-1 rounded-lg text-xs font-bold tabular-nums ${
                             room.settings.totalRounds === r
                               ? 'bg-slate-900 text-amber-50'
                               : 'text-slate-600 hover:text-slate-900'
@@ -469,7 +469,7 @@ export function LobbyView({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="room-max-players" className="text-xs font-bold text-slate-700">
                       Maksimal Pemain
                     </label>
@@ -490,31 +490,34 @@ export function LobbyView({
                 </div>
               </div>
 
-              {/* Action CTA */}
-              {isHost ? (
-                <button
-                  type="button"
-                  onClick={onStartMatch}
-                  className="arcade-btn w-full min-h-[54px] px-6 py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-lg font-extrabold flex items-center justify-center gap-2.5 whitespace-nowrap"
-                >
-                  <Play className="w-5 h-5 fill-current" />
-                  Mulai Permainan ({room.players.length} Pemain)
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onSetReady(!me?.ready)}
-                  className={`arcade-btn w-full min-h-[54px] px-6 py-3 rounded-2xl font-display text-lg font-extrabold flex items-center justify-center gap-2 whitespace-nowrap ${
-                    me?.ready
-                      ? 'bg-emerald-500 hover:bg-emerald-400 text-white'
-                      : 'bg-amber-300 hover:bg-amber-200 text-slate-900'
-                  }`}
-                >
-                  <Check className="w-5 h-5" />
-                  {me?.ready ? 'Siap! Menunggu Host...' : 'Tandai Siap Main'}
-                </button>
-              )}
             </div>
+          </div>
+          <div className="sticky bottom-0 z-10 mt-3 border-t border-slate-200 bg-[#FFFBF0] pt-2.5 pb-2">
+            {isHost ? (
+              <button
+                type="button"
+                onClick={onStartMatch}
+                disabled={!connected}
+                className="arcade-btn w-full min-h-[54px] px-3 py-2.5 sm:px-6 sm:py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-base sm:text-lg font-extrabold flex items-center justify-center gap-2.5 whitespace-nowrap"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                Mulai Permainan ({room.players.length} Pemain)
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSetReady(!me?.ready)}
+                disabled={!connected}
+                className={`arcade-btn w-full min-h-[54px] px-3 py-2.5 sm:px-6 sm:py-3 rounded-2xl font-display text-base sm:text-lg font-extrabold flex items-center justify-center gap-2 whitespace-nowrap ${
+                  me?.ready
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-white'
+                    : 'bg-amber-300 hover:bg-amber-200 text-slate-900'
+                }`}
+              >
+                <Check className="w-5 h-5" />
+                {me?.ready ? 'Siap! Menunggu Host...' : 'Tandai Siap Main'}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -525,8 +528,8 @@ export function LobbyView({
   // PRE-ROOM CUSTOM LOBBY HUB (CREATE / JOIN / SCAN QR)
   // -------------------------------------------------------------------------
   return (
-    <div className="fixed inset-0 z-20 h-[100dvh] flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="arcade-panel w-full max-w-3xl rounded-3xl p-4 sm:p-7 my-auto max-h-[94dvh] overflow-y-auto">
+    <div className="lobby-shell fixed inset-0 z-20 flex w-full items-center justify-center">
+      <div className="lobby-panel arcade-panel w-full min-w-0 max-w-3xl rounded-3xl p-3.5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b-2 border-slate-200">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
@@ -570,7 +573,7 @@ export function LobbyView({
               value={playerName}
               onChange={(e) => onChangeName(e.target.value)}
               placeholder="Contoh: Raka, Nadia, Bima..."
-              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-800 text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-800 text-base sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
 
@@ -610,7 +613,7 @@ export function LobbyView({
               setHubTab('create');
               setLocalError(null);
             }}
-            className={`flex-1 min-h-[44px] rounded-xl text-sm font-extrabold transition-colors whitespace-nowrap ${
+            className={`flex-1 min-h-[44px] rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${
               hubTab === 'create'
                 ? 'bg-slate-900 text-amber-50'
                 : 'text-slate-700 hover:text-slate-900'
@@ -624,7 +627,7 @@ export function LobbyView({
               setHubTab('join');
               setLocalError(null);
             }}
-            className={`flex-1 min-h-[44px] rounded-xl text-sm font-extrabold transition-colors whitespace-nowrap ${
+            className={`flex-1 min-h-[44px] rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${
               hubTab === 'join'
                 ? 'bg-slate-900 text-amber-50'
                 : 'text-slate-700 hover:text-slate-900'
@@ -649,7 +652,7 @@ export function LobbyView({
                   value={roomNameDraft}
                   onChange={(e) => setRoomNameDraft(e.target.value)}
                   placeholder="Contoh: Tongkrongan Malam"
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border-2 border-slate-800 text-sm font-semibold text-slate-900 placeholder:text-slate-400"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border-2 border-slate-800 text-base sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400"
                 />
               </div>
 
@@ -749,7 +752,7 @@ export function LobbyView({
             <button
               type="submit"
               disabled={!connected}
-              className="arcade-btn w-full min-h-[52px] px-6 py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-lg font-extrabold flex items-center justify-center gap-2 whitespace-nowrap"
+              className="arcade-btn w-full min-h-[52px] px-3 sm:px-6 py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-base sm:text-lg font-extrabold flex items-center justify-center gap-2"
             >
               <Users className="w-5 h-5" />
               {connected ? 'Buat Ruang Lobi Sekarang' : 'Menghubungkan ke Server...'}

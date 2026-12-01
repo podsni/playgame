@@ -2,6 +2,7 @@ import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { WebSocketServer, WebSocket } from 'ws';
 import { generateRoomCode } from './src/game/rules';
 import type { ClientMessage, ServerMessage } from './src/shared/protocol';
@@ -148,9 +149,14 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  const port = Number(process.env.PORT) || 3000;
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`Playgame server running on http://0.0.0.0:${port}`);
+  const { values } = parseArgs({
+    strict: false,
+    options: { host: { type: 'string' }, port: { type: 'string' } },
+  });
+  const port = Number(values.port ?? process.env.PORT) || 3000;
+  const host = typeof values.host === 'string' ? values.host : '0.0.0.0';
+  server.listen(port, host, () => {
+    console.log(`Playgame server running on http://${host}:${port}`);
   });
 }
 

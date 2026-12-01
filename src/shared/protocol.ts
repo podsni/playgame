@@ -116,6 +116,7 @@ export interface RoomSnapshot {
   settings: RoomSettings;
   phase: 'waiting' | 'countdown' | 'playing' | 'round_over' | 'match_over';
   currentRound: number;
+  roundStartedAt?: number;
   countdownSeconds: number;
   players: LobbyPlayer[];
 }
