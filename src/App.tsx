@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, Play, Users, X } from 'lucide-react';
+import { Users, X } from 'lucide-react';
 import {
   GAME_CATALOG,
   type AppScreenState,
@@ -9,10 +9,11 @@ import {
 import { parseRoomCodeFromInput } from './game/rules';
 import { useLobbySocket } from './network/useLobbySocket';
 import { GameArena } from './components/GameArena';
+import { HomeHub } from './components/HomeHub';
 import { LobbyView } from './components/LobbyView';
 import { QrScannerModal } from './components/QrScannerModal';
 import { SnakesBoardGame } from './components/SnakesBoardGame';
-import { GameEmblemIcon, TitleEmblem } from './components/TitleEmblem';
+import { GameEmblemIcon } from './components/TitleEmblem';
 
 const SOLO_SELF_ID = 'solo_local';
 
@@ -49,7 +50,7 @@ export default function App() {
 
   const [playerName, setPlayerName] = useState<string>(() => {
     try {
-      return localStorage.getItem('laga_lobi_name') || 'Pemain 1';
+      return localStorage.getItem('playgame_name') || localStorage.getItem('laga_lobi_name') || 'Pemain 1';
     } catch {
       return 'Pemain 1';
     }
@@ -67,7 +68,7 @@ export default function App() {
   const handleNameChange = useCallback((next: string) => {
     setPlayerName(next);
     try {
-      localStorage.setItem('laga_lobi_name', next);
+      localStorage.setItem('playgame_name', next);
     } catch {
       // ignore
     }
@@ -111,6 +112,9 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'title' || pickerOpen || scannerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(e.target.tagName)) {
+        return;
+      }
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
         startSoloGame();
@@ -158,7 +162,6 @@ export default function App() {
 
   const effectiveGameId: GameId =
     playMode === 'multiplayer' && lobby.room ? lobby.room.settings.gameId : selectedGame;
-  const activeGameMeta = GAME_CATALOG.find((g) => g.id === effectiveGameId) || GAME_CATALOG[0];
   const isPlayingSnakes =
     effectiveGameId === 'snakes' && (screen === 'playing' || screen === 'gameover') && playMode !== 'title';
 
@@ -213,55 +216,17 @@ export default function App() {
         />
       )}
 
-      {/* Title Screen Overlay (Asymmetric Left-Third Negative Space Composition, Mobile-First Polished) */}
+      {/* Playgame Home Hub with Featured Spotlight & Direct 5-Game List */}
       {screen === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-10 h-[100dvh] flex flex-col justify-between p-4 sm:p-10 md:p-12 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="my-auto max-w-lg pointer-events-auto flex flex-col items-start">
-            <TitleEmblem />
-
-            <p className="mt-3.5 max-w-md text-xs sm:text-base font-bold text-slate-900 bg-[#FFFBF0]/95 border-2 border-slate-900 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 shadow-[0_4px_0_#1E293B]">
-              Main Flappy Lomba, Ular Tangga Truth or Dare, &amp; 3 game lainnya — 1–8 pemain di berbagai HP lewat Lobi &amp; Scan QR.
-            </p>
-
-            {/* Focused Primary & Secondary Menu Actions (<= 3 actions) */}
-            <div className="mt-4 sm:mt-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-              <button
-                type="button"
-                data-start="true"
-                onClick={() => startSoloGame()}
-                className="arcade-btn min-h-[52px] px-6 sm:px-7 py-3 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-base sm:text-lg font-extrabold flex items-center justify-center gap-2.5 whitespace-nowrap"
-              >
-                <Play className="w-5 h-5 fill-current shrink-0" />
-                Mulai Main ({activeGameMeta.title})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenLobby}
-                className="arcade-btn min-h-[52px] px-5 sm:px-6 py-3 rounded-2xl bg-[#FFFBF0] hover:bg-amber-100 text-slate-900 font-display text-base font-extrabold flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <Users className="w-5 h-5 text-sky-600 shrink-0" />
-                Ruang Lobi (1–8 Orang)
-              </button>
-            </div>
-
-            <div className="mt-2.5 sm:mt-3 flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="arcade-btn min-h-[46px] px-5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-slate-900 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap flex-1 sm:flex-initial"
-              >
-                <Gamepad2 className="w-4 h-4 text-orange-600 shrink-0" />
-                Pilih 5 Game (Ular Tangga ToD!)
-              </button>
-            </div>
-          </div>
-
-          {/* Flat Single-Line Control Hint in Bottom Safe Margin */}
-          <div className="text-[11px] sm:text-sm font-bold text-amber-50 hud-stroke-sm">
-            Spasi / Tap: Terbang &amp; Dadu · WASD / Panah: Gerak · P / Esc: Jeda
-          </div>
-        </div>
+        <HomeHub
+          selectedGame={selectedGame}
+          soloSpeed={soloSpeed}
+          onSelectGame={setSelectedGame}
+          onChangeSpeed={setSoloSpeed}
+          onStartSolo={startSoloGame}
+          onOpenLobby={handleOpenLobby}
+          onOpenScanner={() => setScannerOpen(true)}
+        />
       )}
 
       {/* Custom Lobby Hub & Waiting Room */}
@@ -272,6 +237,7 @@ export default function App() {
           room={lobby.room}
           error={lobby.error}
           initialJoinCode={prefilledJoinCode}
+          initialGame={selectedGame}
           playerName={playerName}
           colorIndex={colorIndex}
           onChangeName={handleNameChange}

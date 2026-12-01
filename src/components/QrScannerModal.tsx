@@ -128,7 +128,7 @@ export function QrScannerModal({ open, onClose, onDetectedCode }: QrScannerModal
             return;
           }
         }
-        setManualError('Kode QR ruang Laga Lobi tidak terbaca di gambar tersebut.');
+        setManualError('Kode QR ruang Playgame tidak terbaca di gambar tersebut.');
       };
       img.src = String(reader.result);
     };

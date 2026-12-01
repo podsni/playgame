@@ -1,12 +1,12 @@
 # AGENT.md — Panduan Rekayasa & Konvensi untuk Coding Agent
 
-Dokumen ini menjadi panduan teknis bagi developer dan AI coding agent yang memelihara, memperbaiki bug, atau menambahkan fitur baru pada proyek **Laga Lobi**.
+Dokumen ini menjadi panduan teknis bagi developer dan AI coding agent yang memelihara, memperbaiki bug, atau menambahkan fitur baru pada proyek **Playgame**.
 
 ---
 
 ## 1. Ringkasan Arsitektur
 
-**Laga Lobi** adalah aplikasi *full-stack* React + TypeScript + Express + WebSocket (`ws`) yang berjalan pada satu proses Node.js (`server.ts`, port `3000`):
+**Playgame** adalah aplikasi *full-stack* React + TypeScript + Express + WebSocket (`ws`) yang berjalan pada satu proses Node.js (`server.ts`, port `3000`):
 
 - **Mode Dev**: `npm run dev` menjalankan `tsx server.ts` yang memasang `vite.middlewares` langsung ke Express (jangan pernah memasang Express di dalam `vite.config.ts`).
 - **Mode Produksi**: `npm run build` mengompilasi frontend ke `dist/` dan menyalin `src/assets/` ke `dist/src/assets/` via plugin `copy-unbundled-src-assets` di `vite.config.ts`. `npm start` menjalankan `node server.ts` dengan `NODE_ENV=production`.
@@ -33,6 +33,7 @@ Dokumen ini menjadi panduan teknis bagi developer dan AI coding agent yang memel
 | `src/game/particles.ts` | Sistem pool partikel bebas alokasi berlebih untuk efek kepak, bintang, tabrakan, dan cincin. |
 | `src/game/audio.ts` | Singleton `arcadeAudio` berbasis Web Audio API (`playFlap`, `playScore`, `playBoost`, `playDash`, `playHit`, `playOverheat`, `playDiceRoll`, `playLadderClimb`, `playSnakeSlide`, `playCardFlip`, `playCountdown`, `playVictory`). |
 | `src/network/useLobbySocket.ts` | Hook WebSocket klien dengan *auto-reconnect*, *latest-snapshot ref* (`worldRef`) agar tidak memicu re-render React 60Hz, serta state `room` dan `snakesBoard`. |
+| `src/components/HomeHub.tsx` | Layar beranda **Playgame** dengan sorotan game terpilih, daftar langsung 5 pilihan game, pemilih kecepatan, tombol Scan QR, dan dok jempol mobile. |
 | `src/components/GameArena.tsx` | Loop `requestAnimationFrame` tunggal (`useEffect(..., [worldRef])`), sistem kamera potret mobile, kontrol sentuh (rocker, joystick analog 360°, tombol jempol), HUD rendah-oklusi, dan modal jeda/hasil. |
 | `src/components/SnakesBoardGame.tsx` | Tampilan papan 7×7, bingkai ilustrasi, lapisan SVG tangga & ular, pion terklaster untuk 1–8 pemain, dadu SVG, modal kartu Truth/Dare, panduan petak, & pengaturan roster lokal 1–8 pemain. |
 | `src/components/LobbyView.tsx` | Hub Buat/Gabung Ruang, generator QR (`qrcode`), daftar slot 1–8 pemain, pengaturan ruang oleh Host, & pemilihan warna karakter. |

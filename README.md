@@ -1,6 +1,6 @@
-# Laga Lobi — Arena Game Pesta Daring 1–8 Pemain
+# Playgame — Arena Game Pesta Daring 1–8 Pemain
 
-**Laga Lobi** adalah aplikasi web game pesta (*party arcade*) berbahasa Indonesia yang dirancang **mobile-first** sekaligus responsif penuh untuk desktop. Sebanyak **1 hingga 8 pemain** dapat bermain santai sendiri, bergantian di satu ponsel (*Pass & Play*), atau bertanding bersama lintas ponsel secara *real-time* melalui **Ruang Lobi Kustom**, **kode ruang 6 karakter**, dan **Scan QR**.
+**Playgame** adalah aplikasi web game pesta (*party arcade*) berbahasa Indonesia yang dirancang **mobile-first** sekaligus responsif penuh untuk desktop. Sebanyak **1 hingga 8 pemain** dapat bermain santai sendiri, bergantian di satu ponsel (*Pass & Play*), atau bertanding bersama lintas ponsel secara *real-time* melalui **Ruang Lobi Kustom**, **kode ruang 6 karakter**, dan **Scan QR**.
 
 ---
 
@@ -179,11 +179,12 @@ Seluruh tata letak dan kontrol permainan dioptimalkan khusus untuk layar ponsel 
     │   ├── particles.ts              # Pool partikel bulu, bintang, percikan, & cincin efek
     │   └── audio.ts                  # Sintesis efek suara Web Audio API
     └── components/
+        ├── HomeHub.tsx               # Beranda Playgame dengan sorotan game terpilih & daftar 5 pilihan game
         ├── GameArena.tsx             # Kanvas 60fps, kamera potret mobile, kontrol sentuh, & HUD
         ├── SnakesBoardGame.tsx       # Papan 49 petak, SVG tangga/ular, dadu, kartu ToD, & roster 1–8p
         ├── LobbyView.tsx             # Hub Buat/Gabung Ruang, QR undangan, slot 1–8 pemain, & setelan
         ├── QrScannerModal.tsx        # Pemindai QR kamera langsung + unggah galeri + input manual
-        └── TitleEmblem.tsx           # Logo vektor Laga Lobi & ikon vektor 5 game
+        └── TitleEmblem.tsx           # Logo vektor Playgame & ikon vektor 5 game
 ```
 
 ---

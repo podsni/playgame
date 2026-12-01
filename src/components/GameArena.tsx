@@ -399,17 +399,16 @@ export function GameArena({
       const dt = Math.min(Math.max(rawDt, 0), 0.05);
 
       const p = propsRef.current;
-      const isStaticModal =
-        p.modalCovered || p.screenState === 'lobby' || p.screenState === 'paused' || p.screenState === 'gameover';
+      const isStaticBackdrop =
+        p.modalCovered ||
+        p.screenState === 'title' ||
+        p.screenState === 'lobby' ||
+        p.screenState === 'paused' ||
+        p.screenState === 'gameover';
       const sig = `${p.screenState}:${p.mode}:${p.gameId}:${canvas.width}x${canvas.height}`;
 
-      // When behind a static modal, draw once per resize/state change to save mobile battery & CPU
-      if (isStaticModal && sig === lastDrawnSignature) {
-        rafId = requestAnimationFrame(frame);
-        return;
-      }
-      // On title screen, 24fps keeps clouds/birds calm while leaving generous main-thread headroom
-      if (p.screenState === 'title' && now - lastDrawAt < 42) {
+      // When showing HomeHub or static modals, draw crisp scenic backdrop once per resize/state change to save mobile battery & CPU
+      if (isStaticBackdrop && sig === lastDrawnSignature) {
         rafId = requestAnimationFrame(frame);
         return;
       }

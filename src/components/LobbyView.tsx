@@ -31,6 +31,7 @@ interface LobbyViewProps {
   room: RoomSnapshot | null;
   error: string | null;
   initialJoinCode: string;
+  initialGame?: GameId;
   playerName: string;
   colorIndex: number;
   onChangeName: (name: string) => void;
@@ -54,6 +55,7 @@ export function LobbyView({
   room,
   error,
   initialJoinCode,
+  initialGame = 'flappy',
   playerName,
   colorIndex,
   onChangeName,
@@ -76,7 +78,7 @@ export function LobbyView({
 
   // Create-room draft settings
   const [roomNameDraft, setRoomNameDraft] = useState('');
-  const [gameDraft, setGameDraft] = useState<GameId>('flappy');
+  const [gameDraft, setGameDraft] = useState<GameId>(initialGame);
   const [maxPlayersDraft, setMaxPlayersDraft] = useState<number>(8);
   const [speedDraft, setSpeedDraft] = useState<SpeedPreset>('standar');
   const [roundsDraft, setRoundsDraft] = useState<number>(3);
@@ -258,7 +260,7 @@ export function LobbyView({
                     Ajak Teman Lewat Scan QR
                   </h2>
                   <p className="mt-1 text-sm text-slate-700 leading-relaxed">
-                    Scan QR ini langsung pakai kamera HP teman atau tombol <strong>Scan QR</strong> di Laga Lobi untuk gabung otomatis ke ruang ini.
+                    Scan QR ini langsung pakai kamera HP teman atau tombol <strong>Scan QR</strong> di Playgame untuk gabung otomatis ke ruang ini.
                   </p>
                   <p className="mt-2 font-mono-code text-xs text-slate-500 truncate">{inviteUrl}</p>
                 </div>
@@ -534,11 +536,11 @@ export function LobbyView({
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-3xl font-extrabold text-slate-900 truncate">
-                Ruang Lobi Daring
+              <h1 className="font-display text-lg sm:text-3xl font-extrabold text-slate-900 leading-tight">
+                Ruang Lobi
               </h1>
-              <p className="text-xs sm:text-sm font-medium text-slate-600">
-                Main bareng 1–8 pemain di berbagai HP lewat kode ruang atau Scan QR.
+              <p className="text-xs sm:text-sm font-medium text-slate-600 leading-snug">
+                Main bareng 1–8 pemain lintas HP lewat kode ruang atau Scan QR.
               </p>
             </div>
           </div>
@@ -572,7 +574,7 @@ export function LobbyView({
 
           <div className="md:col-span-6">
             <span className="block text-xs font-bold text-slate-700 mb-1.5">Pilih Warna Karakter</span>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2">
               {PLAYER_COLORS.map((c) => {
                 const active = colorIndex === c.id;
                 return (
@@ -581,7 +583,7 @@ export function LobbyView({
                     type="button"
                     onClick={() => onChangeColor(c.id)}
                     aria-label={`Warna ${c.name}`}
-                    className={`w-9 h-9 rounded-full border-2 transition-transform ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 transition-transform shrink-0 ${
                       active ? 'border-slate-950 scale-110 ring-2 ring-orange-400' : 'border-slate-700 hover:scale-105'
                     }`}
                     style={{ backgroundColor: c.body }}

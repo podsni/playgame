@@ -110,7 +110,7 @@ export const DARE_PROMPTS: string[] = [
   'Bikin pantun dadakan 2 baris bertema ular tangga atau nongkrong sekarang juga!',
   'Eja nama panggilanmu secara terbalik dari belakang ke depan tanpa mencatat!',
   'Tepuk tangan mengikuti ritme lagu favoritmu sementara yang lain menebak lagunya!',
-  'Berdiri lalu lakukan 5 lompatan kecil sambil berteriak "Laga Lobi Juara!"',
+  'Berdiri lalu lakukan 5 lompatan kecil sambil berteriak "Playgame Juara!"',
   'Ceritakan kegiatanmu pagi ini hanya memakai bahasa gerak (pantomim) selama 10 detik!',
   'Tunjuk pemain yang paling santai di ruangan dan tirukan gaya duduknya selama 1 giliran!',
   'Katakan kalimat penyemangat ala pelatih timnas ke semua pemain dalam 1 napas!',
