@@ -1,0 +1,6 @@
+{
+  "name": "Laga Lobi",
+  "description": "Arcade pesta daring 1 sampai 8 pemain dengan Flappy Lomba, Lompat Awan, Tarik Kilat, dan Tangkap Bintang lewat ruang lobi kustom dan scan QR.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
