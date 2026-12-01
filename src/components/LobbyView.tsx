@@ -25,6 +25,8 @@ import {
 import { parseRoomCodeFromInput } from '../game/rules';
 import { GameEmblemIcon } from './TitleEmblem';
 
+const ROOM_CAPACITIES = PLAYER_COLORS.map((_, index) => index + 1);
+
 interface LobbyViewProps {
   connected: boolean;
   playerId: string | null;
@@ -478,7 +480,7 @@ export function LobbyView({
                       onChange={(e) => onUpdateSettings({ maxPlayers: Number(e.target.value) })}
                       className="px-3 py-1.5 rounded-xl bg-white border-2 border-slate-800 text-xs font-bold text-slate-900 tabular-nums"
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      {ROOM_CAPACITIES.map((n) => (
                         <option key={n} value={n} disabled={n < room.players.length}>
                           {n} Orang
                         </option>
@@ -662,7 +664,7 @@ export function LobbyView({
                     onChange={(e) => setMaxPlayersDraft(Number(e.target.value))}
                     className="w-full min-h-[44px] px-2.5 py-2 rounded-xl bg-white border-2 border-slate-800 text-xs font-bold text-slate-900 tabular-nums"
                   >
-                    {[2, 4, 6, 8].map((n) => (
+                    {ROOM_CAPACITIES.map((n) => (
                       <option key={n} value={n}>
                         Maks {n}
                       </option>
