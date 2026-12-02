@@ -10,10 +10,11 @@
 <body>
 <main class="game">
   <div class="stage">
-  <div id="view" class="view" role="img" aria-label="Medan bukit tiga dimensi"></div>
+  <div id="view" class="view" role="region" tabindex="0" aria-label="Kamera lintasan" aria-describedby="camera-help"></div>
   <header class="top">
     <a class="icon" aria-label="Kembali ke Playgame" href="/">‹</a>
     <div class="brand"><strong>JALUR BAN</strong><span id="zone">Padang Puncak</span></div>
+    <button id="camera-reset" class="icon reset-camera" type="button" aria-label="Pusatkan kamera" title="Pusatkan kamera">↺</button>
     <button id="mute" class="icon sound" type="button" aria-label="Nyalakan suara" aria-pressed="false">♪</button>
   </header>
   <aside class="stats" aria-label="Statistik lintasan">
@@ -21,6 +22,7 @@
     <div><span>KECEPATAN</span><strong><b id="speed">0</b><small> km/j</small></strong></div>
     <div><span>WAKTU TERBANG</span><strong><b id="airtime">0,0</b><small> dtk</small></strong></div>
   </aside>
+  <div id="camera-help" class="camera-help"><strong>Geser untuk putar kamera</strong><span>Cubit untuk memperbesar</span></div>
   <div id="status" class="course-status" aria-live="polite">Menyiapkan medan 3D…</div>
   </div>
   <section class="panel" aria-label="Kontrol Jalur Ban">

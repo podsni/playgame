@@ -3,6 +3,7 @@ import { COURSE_LENGTH, START_Z, courseObstacles, createField, dailySeed, tires,
 import { Downhill, STEP, initializePhysics, type Result } from './physics';
 import { LightView, type RaceView } from './lightView';
 import { TireSound } from './sound';
+import { OrbitCamera, bindCamera } from './camera';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const lane = get<HTMLInputElement>('lane'), aim = get<HTMLInputElement>('aim'), tilt = get<HTMLInputElement>('tilt');
@@ -34,7 +35,7 @@ let view: RaceView;
 let physics: Downhill;
 let tireIndex = 0;
 let state: 'setup' | 'run' | 'results' = 'setup';
-let sideCamera = false;
+const orbit = new OrbitCamera();
 let chargingAt: number | null = null;
 let pointerId: number | null = null;
 let isSpaceDown = false;
@@ -137,9 +138,7 @@ function release() {
   cancelCharge();
   physics.launch(tires[tireIndex], current(power));
   state = 'run';
-  sideCamera = false;
-  camera.setAttribute('aria-pressed', 'false');
-  camera.textContent = 'Kamera samping';
+  get('camera-help').classList.add('compact-hint');
   accumulated = slowUntil = slowCooldown = 0;
   controls.hidden = true;
   run.hidden = false;
@@ -153,6 +152,7 @@ function restart() {
   state = 'setup';
   physics.reset();
   view.reset();
+  orbit.resetFollow();
   results.hidden = run.hidden = true;
   controls.hidden = false;
   get('panel-title').textContent = 'Siapkan turunan.';
@@ -209,10 +209,22 @@ window.addEventListener('blur', () => {
 });
 get('retry-run').addEventListener('click', restart);
 get('retry-end').addEventListener('click', restart);
+function reflectCamera() {
+  const side = orbit.sideView;
+  const pressed = String(side);
+  if (camera.getAttribute('aria-pressed') !== pressed) {
+    camera.setAttribute('aria-pressed', pressed);
+    camera.textContent = side ? 'Kamera kejar' : 'Kamera samping';
+  }
+}
+bindCamera(stage, orbit, reflectCamera);
 camera.addEventListener('click', () => {
-  sideCamera = !sideCamera;
-  camera.setAttribute('aria-pressed', String(sideCamera));
-  camera.textContent = sideCamera ? 'Kamera kejar' : 'Kamera samping';
+  orbit.preset(!orbit.sideView);
+  reflectCamera();
+});
+get('camera-reset').addEventListener('click', () => {
+  orbit.preset(false);
+  reflectCamera();
 });
 mute.addEventListener('click', async () => {
   await sound.toggle();
@@ -257,7 +269,7 @@ function tick(now: number) {
     if (physics.result.reason) showResults(physics.result);
   }
   view.render(dt, state !== 'setup', state === 'run' ? physics.speed : 0,
-    physics.heightAboveGround, sideCamera, !desiredMotion.matches);
+    physics.heightAboveGround, orbit, !desiredMotion.matches);
   frameId = requestAnimationFrame(tick);
 }
 
@@ -282,7 +294,7 @@ async function boot() {
         canvas.remove();
       }
     }
-    if (!webgl) view = new LightView(stage, field, obstacles);
+    if (!webgl) view = new LightView(stage, field, obstacles, seed);
     stage.dataset.graphics = webgl ? 'webgl' : 'light';
     physics = new Downhill(field, obstacles);
     stage.querySelector('canvas')?.addEventListener('webglcontextlost', event => {
