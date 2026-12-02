@@ -28,6 +28,14 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        input: {
+          playgame: path.resolve(__dirname, 'index.html'),
+          tire: path.resolve(__dirname, 'jalur-ban/index.html'),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

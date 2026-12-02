@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121c19">
+<meta name="description" content="Pilih ban, bidik lereng, dan kejar rekor dalam simulasi fisika downhill 3D.">
+<title>Jalur Ban — Playgame</title>
+</head>
+<body>
+<main class="game">
+  <div class="stage">
+  <div id="view" class="view" role="img" aria-label="Medan bukit tiga dimensi"></div>
+  <header class="top">
+    <a class="icon" aria-label="Kembali ke Playgame" href="/">‹</a>
+    <div class="brand"><strong>JALUR BAN</strong><span id="zone">Padang Puncak</span></div>
+    <button id="mute" class="icon sound" type="button" aria-label="Nyalakan suara" aria-pressed="false">♪</button>
+  </header>
+  <aside class="stats" aria-label="Statistik lintasan">
+    <div><span>JARAK</span><strong><b id="distance">0</b><small> m</small></strong></div>
+    <div><span>KECEPATAN</span><strong><b id="speed">0</b><small> km/j</small></strong></div>
+    <div><span>WAKTU TERBANG</span><strong><b id="airtime">0,0</b><small> dtk</small></strong></div>
+  </aside>
+  <div id="status" class="course-status" aria-live="polite">Menyiapkan medan 3D…</div>
+  </div>
+  <section class="panel" aria-label="Kontrol Jalur Ban">
+    <div class="panel-head">
+      <div><span class="sub" id="date"></span><h1 id="panel-title">Siapkan turunan.</h1></div>
+      <span id="best" class="record">Rekor · 0 m</span>
+    </div>
+    <div id="setup">
+      <div id="tire-select" class="tire-select" role="group" aria-label="Jenis ban"></div>
+      <p id="profile" class="profile"></p>
+      <div class="adjustments">
+        <label>Posisi puncak <output id="lane-read">0 m</output><input id="lane" type="range" min="-69" max="69" value="-15" step="1"></label>
+        <label>Arah <output id="aim-read">0°</output><input id="aim" type="range" min="-38" max="38" value="2" step="1"></label>
+        <label>Kemiringan <output id="tilt-read">0°</output><input id="tilt" type="range" min="-24" max="24" value="0" step="1"></label>
+      </div>
+      <button id="launch" class="primary charge" type="button" disabled><span class="meter"></span><span id="launch-text">Tahan untuk mendorong</span></button>
+      <p class="hint">Lepas untuk meluncurkan. Setelah itu, biarkan ban melaju.</p>
+    </div>
+    <div id="run" hidden>
+      <div class="track" aria-label="Progres lintasan"><span id="progress"></span></div>
+      <p id="live-description" class="profile">Kamera mengikuti ban secara otomatis.</p>
+      <button id="camera" class="secondary angle" type="button" aria-pressed="false">Kamera samping</button>
+      <button id="retry-run" class="secondary" type="button">Ulang dari puncak <kbd>R</kbd></button>
+    </div>
+    <div id="results" hidden>
+      <p id="summary" class="profile"></p>
+      <ol id="scores" class="scores" aria-label="Rekor lokal bukit harian"></ol>
+      <button id="retry-end" class="primary" type="button">Coba lagi <kbd>R</kbd></button>
+    </div>
+  </section>
+</main>
+<script type="module" src="/src/tire/main.ts"></script>
+</body>
+</html>

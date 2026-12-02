@@ -64,6 +64,10 @@ export function HomeHub({
 
       {/* Main Scrollable Stage: Featured Game Spotlight + Direct 5-Game List */}
       <div className="pointer-events-auto flex-1 min-h-0 overflow-y-auto w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex flex-col justify-start lg:justify-center gap-3.5 sm:gap-5">
+        <a href="/jalur-ban/" className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-slate-900 bg-[#172923] px-4 py-3 text-amber-50 shadow-[0_3px_0_#1E293B]">
+          <span><strong className="font-display text-lg">Jalur Ban</strong><span className="ml-2 text-xs text-[#c6dcba]">Simulasi downhill 3D</span></span>
+          <span className="rounded-full bg-[#ffcc72] px-3 py-1.5 text-xs font-bold text-[#282117]">Main solo</span>
+        </a>
         {/* Featured Selected Game Card */}
         <section
           aria-label="Detail game terpilih"
